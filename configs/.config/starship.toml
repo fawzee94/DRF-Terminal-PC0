@@ -70,13 +70,13 @@ $character"""
 	symbol				="(bg:#5e5c64 fg:#87af5f)"
 #	╰────────────────────────────────────────────────────────────────╯
 [git_status]
-	format				='([$all_status$ahead_behind]($style))'
+	format				='([ $ahead_behind $all_status]($style))'
 	style				="fg:#a36f3b"
 	conflicted			="="
 	ahead				="󰜷"
 	behind				="󰜮"
 	diverged			="󰘖"
-	up_to_date			="󰊇"
+	up_to_date			=""
 	untracked			=""
 	stashed				="󰇁"
 	modified			="󱈸"
