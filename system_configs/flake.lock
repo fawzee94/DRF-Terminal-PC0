@@ -1,5 +1,26 @@
 {
   "nodes": {
+    "hako": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs-unstable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794431620,
+        "narHash": "sha256-NyS4lzlLPkPmEE1w89m87Cm8jBlmEQuHHhdG8w7G9sU=",
+        "ref": "refs/tags/v0.2",
+        "rev": "1e7e383a6971aa6b228141337c1ed8bdd0365b50",
+        "revCount": 530,
+        "type": "git",
+        "url": "file:///home/fwz/Claude/textblocks"
+      },
+      "original": {
+        "ref": "refs/tags/v0.2",
+        "type": "git",
+        "url": "file:///home/fwz/Claude/textblocks"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1790340521,
@@ -34,6 +55,7 @@
     },
     "root": {
       "inputs": {
+        "hako": "hako",
         "nixpkgs": "nixpkgs",
         "nixpkgs-unstable": "nixpkgs-unstable"
       }

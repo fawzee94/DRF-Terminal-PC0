@@ -4,7 +4,7 @@
 # in that host's file - environment.systemPackages is a list option, so
 # NixOS concatenates every module's list rather than one overriding
 # another.
-{ pkgs, unstable, ... }:
+{ pkgs, unstable, inputs, ... }:
 {
   nixpkgs.config.allowUnfree = true;
 
@@ -102,6 +102,8 @@
     # Text editor
     gedit
     geany
+    # Hako (~/Claude/textblocks, pinned in flake.nix)
+    inputs.hako.packages.${pkgs.stdenv.hostPlatform.system}.default
     # Browser
     vivaldi
     brave

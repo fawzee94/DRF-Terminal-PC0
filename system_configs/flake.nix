@@ -4,6 +4,12 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Hako, my text editor: pinned to a release tag of its repo
+    hako = {
+      url = "git+file:///home/fwz/Claude/textblocks?ref=refs/tags/v0.2";
+      # same Godot as the system: nothing extra to download
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
   };
 
   outputs = { self, nixpkgs, nixpkgs-unstable, ... }@inputs:
