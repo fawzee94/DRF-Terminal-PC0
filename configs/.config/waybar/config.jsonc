@@ -134,7 +134,6 @@
 		"orientation"			:"horizontal",
 		"modules": [
 			"custom/slider-icon",
-			"custom/ranwall",
 			"backlight",
 			"backlight/slider",
 			"pulseaudio",
@@ -185,14 +184,6 @@
 		"max"				:100,
 		"orientation"			:"horizontal"
 		}, 
-//		╰────────────────────────────────────────────────────────╯
-
-	"custom/ranwall": {
-		"format"			:"",
-		"tooltip"			:false,
-		"on-click"			:"waypaper --random",
-		"on-click-right"		:"awww img ~/dotfiles/assets/wallpapers/wall_debug.png &"
-		},
 //		╰────────────────────────────────────────────────────────╯
 
 	"custom/swaync": {

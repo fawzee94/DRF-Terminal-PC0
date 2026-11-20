@@ -21,7 +21,8 @@
     package = espanso-wayland;
   };
   # ---- Per-session daemons --------------------------------------------------
-  # swww (wallpaper daemon) and swayidle (idle/lock handling) are shared.
+  # swayidle (idle/lock handling) is shared. The wallpaper is Nino's job
+  # (Quickshell), started from assets/scripts/startup.
   # xwayland-satellite was only in the laptop config; since niri is
   # currently laptop-only too (see hosts/laptop.nix), that service moved
   # there with it rather than being forced onto the desktop.
