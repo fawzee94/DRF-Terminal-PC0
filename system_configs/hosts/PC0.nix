@@ -29,6 +29,11 @@
     # version again.
   };
 
+  # Qt video (Nino's wallpaper) decodes through VDPAU here. Qt's default,
+  # VAAPI, decodes fine on this card but logs a warning every frame
+  # ("vaExportSurfaceHandle failed") into a log kept in RAM.
+  environment.sessionVariables.QT_FFMPEG_DECODING_HW_DEVICE_TYPES = "vdpau";
+
   hardware.opentabletdriver.enable = true;
   
   # ---- Machine exclusive packages --------------------------------------

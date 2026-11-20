@@ -1,5 +1,6 @@
 import Quickshell
 import Quickshell.Io
+import "desktop"
 import "foundation"
 import "instance"
 
@@ -26,6 +27,12 @@ ShellRoot {
         // because the soft form reuses what it can, and the reason to ask
         // for this at all is to stop reusing anything.
         function restart(): void { Quickshell.reload(true); }
+    }
+
+    // Shell-level like the handler above: one desktop however many Ninos.
+    Wallpaper {
+        path: (Config.data.wallpaper || {}).path || ""
+        layer: (Config.data.wallpaper || {}).layer || "background"
     }
 
     Variants {
