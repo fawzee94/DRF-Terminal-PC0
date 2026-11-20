@@ -55,6 +55,17 @@
     "cursorPollIntervalMs": { "type": "number", "default": 16, "min": 1 },
     "audioPollIntervalMs": { "type": "number", "default": 200, "min": 1 },
 
+    # Video wallpaper, one window per screen, looped, muted, cropped to fill.
+    # An empty path shows no wallpaper. "bottom" sits above "background";
+    # both stay under every window.
+    "wallpaper": {
+      "type": "object",
+      "fields": {
+        "path": { "type": "string", "default": "" },
+        "layer": { "type": "enum", "values": ["background", "bottom"], "default": "background" }
+      }
+    },
+
     "instances": {
       "type": "list",
       "idField": "id",

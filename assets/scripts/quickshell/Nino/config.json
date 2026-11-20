@@ -16,6 +16,12 @@
   "cursorPollIntervalMs": 16,
   "audioPollIntervalMs": 200,
 
+  # Wallpaper (video, from ~/Claude/wallzy). Empty path = none.
+  "wallpaper": {
+    "path": "/home/fwz/dotfiles/assets/wallpapers/drf/wallzy_topo.mp4",
+    "layer": "background"
+  },
+
   # Instances
   "instances": [
     {
