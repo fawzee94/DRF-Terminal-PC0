@@ -72,7 +72,10 @@
     # Color picker
     wl-color-picker
     # Custom desktop components
-    unstable.quickshell
+    # + QtMultimedia, so Nino can play the video wallpaper (Video item).
+    (unstable.quickshell.overrideAttrs (old: {
+      buildInputs = old.buildInputs ++ [ unstable.qt6.qtmultimedia ];
+    }))
 
     # ---- Terminal ----
     # Terminal emulator
