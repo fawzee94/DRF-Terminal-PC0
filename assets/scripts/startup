@@ -10,7 +10,7 @@ blueman-applet &
 sleep 0.5
 pasystray &
 sleep 0.2
-wl-paste --watch cliphist store &
+wl-paste --watch sh -c 'if wl-paste --list-types | grep -qx text/uri-list; then wl-paste --type text/uri-list | cliphist store; else cliphist store; fi' &
 sleep 0.2
 waypaper --random &
 sleep 0.2
