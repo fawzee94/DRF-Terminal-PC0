@@ -48,15 +48,11 @@
     unrar
 
     # ---- DE components ----
-    # Launcher
-    rofi
     # Clipboard
     wl-clipboard
     cliphist
     # System bar
     unstable.waybar
-    # Notification
-    swaynotificationcenter
     # Screen lock
     swayidle
     swaylock-effects
@@ -101,8 +97,7 @@
     file-roller
     # Text editor
     gedit
-    geany
-    # Hako (~/Claude/textblocks, pinned in flake.nix)
+    # Hako (apps/hako, copied there by assets/scripts/sync-hako)
     inputs.hako.packages.${pkgs.stdenv.hostPlatform.system}.default
     # Browser
     vivaldi
