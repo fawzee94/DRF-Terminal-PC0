@@ -1,7 +1,5 @@
 #!/usr/bin/env sh
 
-waybar &
-sleep 0.5
 nm-applet &
 sleep 0.5
 blueman-applet &

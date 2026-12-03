@@ -51,8 +51,6 @@
     # Clipboard
     wl-clipboard
     cliphist
-    # System bar
-    unstable.waybar
     # Screen lock
     swayidle
     swaylock-effects
