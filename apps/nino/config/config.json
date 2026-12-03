@@ -116,7 +116,7 @@
         { "module": "audio", "view": "icon", "size": [1, 1]},
         { "module": "audio", "view": "slider", "size": [3, 1]},
         { "separator": "break", "style": "line" },
-        { "module": "mango", "view": "windowIcon", "size": [1, 1] },
+        { "module": "tray", "view": "icon", "size": [1, 1] },
         { "separator": "row", "style": "line" },
         { "module": "mango", "view": "windowRow", "size": [5, 1], "fullRow": true, "monitor": "all" },
         ]

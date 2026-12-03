@@ -155,23 +155,33 @@ function extraCardOf(manifest, name, kind) {
     return cardFrom(cards[kind], name, `cards.${kind}`);
 }
 
-// A card's declaration → { file, width, height, keyboard, uses, buttons,
-// frameButtons }, or null
+// A card's declaration → { file, width, height, fitHeight, keyboard, uses,
+// buttons, frameButtons, popup }, or null
 // with one warning when it lacks a file or a size above 0. `label` names
 // it in warnings ("card", "cards.note")...
 function cardFrom(card, name, label) {
     const good = card !== null && typeof card === "object" && typeof card.file === "string" && card.file !== ""
-        && typeof card.width === "number" && card.width > 0
-        && typeof card.height === "number" && card.height > 0;
+        && typeof card.width === "number" && card.width > 0 && heightOf(card) > 0;
     if (!good) {
-        console.warn(`[Modules] ${name}: "${label}" needs a "file" and a "width" and "height" above 0, no card`);
+        console.warn(`[Modules] ${name}: "${label}" needs a "file", a "width" above 0 and a "height" above 0 (or "fit" with a "maxHeight" above 0), no card`);
         return null;
     }
-    return { file: card.file, width: card.width, height: card.height,
-        keyboard: cardFlag(card.keyboard, false, `${name} ${label}`, "keyboard"), uses: usesOf(card.uses, `${name} ${label}`),
+    const popup = cardFlag(card.popup, false, `${name} ${label}`, "popup");
+    // A popup (a menu) takes the keyboard and has no ● ▼, whatever it says...
+    // "height": "fit" — the card is as tall as its view, up to maxHeight...
+    return { file: card.file, width: card.width, height: heightOf(card), fitHeight: card.height === "fit",
+        keyboard: popup || cardFlag(card.keyboard, false, `${name} ${label}`, "keyboard"), uses: usesOf(card.uses, `${name} ${label}`),
         buttons: buttonsOf(card.buttons, `${name} ${label}`),
         // Draw ● ▼ (popups don't)...
-        frameButtons: cardFlag(card.frameButtons, true, `${name} ${label}`, "frameButtons") };
+        frameButtons: !popup && cardFlag(card.frameButtons, true, `${name} ${label}`, "frameButtons"),
+        popup: popup };
+}
+
+// A card's height in px: its "height", or for "fit" its "maxHeight"
+// (the most it may grow to); 0 when neither is a number...
+function heightOf(card) {
+    const height = card.height === "fit" ? card.maxHeight : card.height;
+    return typeof height === "number" ? height : 0;
 }
 
 // A card's own buttons, drawn before ● ▼ — "buttons": [{ name, glyph }]
@@ -410,9 +420,9 @@ function runSelfCheck() {
         ["theme", "index"], "missing contract names");
     // A module's card: good → itself, keyboard off and opened by right-click
     // unless it says otherwise; none or bad → null (bad warns once)...
-    const goodCard = { file: "Card.qml", width: 120, height: 197, keyboard: false, uses: [], buttons: [], frameButtons: true, openOn: "right" };
+    const goodCard = { file: "Card.qml", width: 120, height: 197, fitHeight: false, keyboard: false, uses: [], buttons: [], frameButtons: true, popup: false, openOn: "right" };
     assertEqual(cardOf({ card: { file: "Card.qml", width: 120, height: 197 } }, "t"), goodCard, "card defaults");
-    const keyboardCard = { file: "Card.qml", width: 240, height: 320, keyboard: true, uses: [], buttons: [], frameButtons: true, openOn: "left" };
+    const keyboardCard = { file: "Card.qml", width: 240, height: 320, fitHeight: false, keyboard: true, uses: [], buttons: [], frameButtons: true, popup: false, openOn: "left" };
     assertEqual(cardOf({ card: keyboardCard }, "t"), keyboardCard, "keyboard card, left click");
     // A bad keyboard or openOn: one warning each, its default...
     warnings = captureWarnings(() => assertEqual(cardOf({ card: Object.assign({}, goodCard, { openOn: "middle", keyboard: "yes" }) }, "t"),
@@ -422,13 +432,21 @@ function runSelfCheck() {
     // Other card kinds: the declared one, defaults filled; missing or bad
     // → null, one warning...
     const extras = { cards: { note: { file: "Note.qml", width: 200, height: 240, keyboard: true, uses: ["notes"] }, bad: { file: "B.qml" } } };
-    assertEqual(extraCardOf(extras, "t", "note"), { file: "Note.qml", width: 200, height: 240, keyboard: true, uses: ["notes"], buttons: [], frameButtons: true }, "extra card");
+    assertEqual(extraCardOf(extras, "t", "note"), { file: "Note.qml", width: 200, height: 240, fitHeight: false, keyboard: true, uses: ["notes"], buttons: [], frameButtons: true, popup: false }, "extra card");
     // Popups: no ● ▼; a bad flag warns and takes its default...
     const popup = extraCardOf({ cards: { popup: { file: "P.qml", width: 220, height: 90, frameButtons: false } } }, "t", "popup");
     assertEqual(popup.frameButtons, false, "no frame buttons");
     warnings = captureWarnings(() => assertEqual(extraCardOf({ cards: { popup: { file: "P.qml", width: 220, height: 90, frameButtons: "no" } } }, "t", "popup").frameButtons,
         true, "bad flag"));
     if (warnings.length !== 1) throw new Error("bad frameButtons: one warning");
+    // A popup kind: keyboard on and ● ▼ off, whatever it says...
+    const menu = extraCardOf({ cards: { menu: { file: "M.qml", width: 160, height: 90, popup: true, keyboard: false, frameButtons: true } } }, "t", "menu");
+    assertEqual([menu.popup, menu.keyboard, menu.frameButtons], [true, true, false], "popup card");
+    // Fit height: as tall as the view, up to maxHeight; no maxHeight → no card...
+    const fit = extraCardOf({ cards: { m: { file: "M.qml", width: 160, height: "fit", maxHeight: 300 } } }, "t", "m");
+    assertEqual([fit.height, fit.fitHeight], [300, true], "fit height");
+    warnings = captureWarnings(() => assertEqual(extraCardOf({ cards: { m: { file: "M.qml", width: 160, height: "fit" } } }, "t", "m"), null, "fit without max"));
+    if (warnings.length !== 1) throw new Error("fit without max: one warning");
     warnings = captureWarnings(() => assertEqual([extraCardOf(extras, "t", "nope"), extraCardOf({}, "t", "note"), extraCardOf(extras, "t", "bad")],
         [null, null, null], "missing / bad extra card"));
     if (warnings.length !== 3) throw new Error("missing / bad extra card: one warning each");

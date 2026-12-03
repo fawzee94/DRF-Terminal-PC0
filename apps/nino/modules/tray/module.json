@@ -1,0 +1,29 @@
+{
+  # Tray apps (StatusNotifierItem: nm-applet, blueman, pasystray...) as
+  # Nino items. icon: an item view — one grid entry per app, each the
+  # entry's size (a [2, 2] entry → every app 2×2), the tray's order. The
+  # app's own icon in its colours, else the first letter of its name;
+  # accent ring while the app asks for attention. Passive apps (idle,
+  # nothing to show) are hidden. Left click: the app's menu (no menu: its
+  # main action); middle: its second action; right: its main action (e.g.
+  # blueman's window). AppIndicator apps (nm-applet, pasystray) have no
+  # main action — their left click is the menu. The wheel stays Nino's.
+  # menu: the app's menu in Nino's look, beside Nino (a popup: a click
+  # anywhere else closes it). Hover or ↑ ↓ select; a click or Enter runs
+  # an entry and closes the menu; ▸ entries show their submenu in place
+  # (click, Enter or →) under a "◂ name" row; that row, ← or Esc go back
+  # up (at the top: close). Closes if the app quits.
+  "services": { "tray": "Service.qml" },
+  "views": {
+    "icon": {
+      "file": "Icon.qml",
+      "items": "TrayItems.qml",
+      "taps": ["left", "middle", "right"],
+      "size": [1, 1],
+      "uses": ["tray"]
+    }
+  },
+  "cards": {
+    "menu": { "file": "Menu.qml", "width": 220, "height": "fit", "maxHeight": 420, "popup": true, "uses": ["tray"] }
+  }
+}

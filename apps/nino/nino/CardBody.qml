@@ -27,10 +27,22 @@ Item {
     // What the module handed this card when it opened it (null: the
     // module's own card) — the view gets it as `args`...
     property var args: null
+    // The card's height (px), or with fitHeight the most it grows to: it
+    // is then as tall as its view wants (implicitHeight) plus the frame.
+    // A view taller than that scrolls itself...
+    property real maxHeight: 0
+    property bool fitHeight: false
+    readonly property real fittedHeight: view.item ? view.item.implicitHeight + band + pad + frame.inset : maxHeight
+    height: fitHeight ? Math.min(maxHeight, fittedHeight) : maxHeight
     // The module's own buttons, before ● ▼: [{ name, glyph }]...
     property var ownButtons: []
     // Draw ● follow and ▼ close (a popup doesn't)...
     property bool frameButtons: true
+    // A popup (a menu): its view gets keys through `key(event)`, never
+    // focus. The first popup of a chain holds the keyboard and hands each
+    // key to `keyTarget` — the newest popup of its chain (null: itself)...
+    property bool popup: false
+    property var keyTarget: null
     // The look shared by every card (config contextCards)...
     readonly property var look: ConfigLoader.data.contextCards
     readonly property var frame: look.frame
@@ -52,11 +64,21 @@ Item {
     signal closeRequested()
     // The view asked for another of its module's cards (openCard)...
     signal openCardRequested(string kind, string id, var args)
+    // A popup's view asked to close its whole chain (a menu entry picked)...
+    signal closeChainRequested()
 
     // A keyboard card has the keyboard: the view gets it first, Esc that it
     // doesn't take comes up here (keys travel up to the parent)...
     focus: keyboard
-    Keys.onEscapePressed: if (keyboard) closeRequested()
+    // (a popup's Esc goes on to onPressed below — Qt calls the key's own
+    // handler first, then onPressed if that one left it)...
+    Keys.onEscapePressed: (event) => {
+        if (keyboard && !popup) closeRequested();
+        else event.accepted = false;
+    }
+    // A popup gets every key here (its view never has focus): the newest
+    // popup of the chain gets it first...
+    Keys.onPressed: (event) => { if (popup) (keyTarget || root).popupKey(event); }
 
     // The card itself: background, rounded like Nino...
     Rectangle {
@@ -89,8 +111,9 @@ Item {
         width: root.width - 2 * root.pad
         height: root.height - root.band - root.pad - root.frame.inset
         clip: true
-        // So a view's own focused item (a text field) gets the keys...
-        focus: true
+        // So a view's own focused item (a text field) gets the keys — not
+        // a popup's, whose keys come through key(event)...
+        focus: !root.popup
         onStatusChanged: root.checkLoaded()
         // Loaded with its contract set: a view's `required` properties must
         // be given at creation, a plain `source` leaves them unset...
@@ -105,6 +128,7 @@ Item {
         ignoreUnknownSignals: true
         function onDone() { root.closeRequested(); }
         function onOpenCard(kind, id, args) { root.openCardRequested(kind, id, args); }
+        function onCloseAll() { root.closeChainRequested(); }
     }
 
     // The module's buttons, ● follow/park, ▼ close, centred on the bottom line...
@@ -163,6 +187,15 @@ Item {
         if (!view.item || typeof view.item.tap !== "function") return;
         const p = view.mapFromItem(root, x, y);
         if (p.x >= 0 && p.y >= 0 && p.x < view.width && p.y < view.height) view.item.tap(gesture, p.x, p.y);
+    }
+
+    // A key for this popup: its view's `key(event)` takes it (returns
+    // true), else Esc closes this popup...
+    function popupKey(event) {
+        event.accepted = true;
+        if (view.item && typeof view.item.key === "function" && view.item.key(event)) return;
+        if (event.key === Qt.Key_Escape) closeRequested();
+        else event.accepted = false;
     }
 
     // One of the module's buttons was clicked: tell the view, if it listens

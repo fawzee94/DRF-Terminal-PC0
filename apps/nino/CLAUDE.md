@@ -7,8 +7,12 @@ The project is a panel window ("Nino") that changes behaviour, size, shape
 and content depending on config, context and usage. Extremely modular,
 heavy use of composition.
 
-Reference (never copy-paste from): `/home/fwz/dotfiles/assets/scripts/quickshell/Nino`
-— a prior, mature iteration (formerly "Nino1"). Read for ideas, not for code.
+Reference (never copy-paste from): the prior, mature iteration (formerly
+"Nino1"), deleted from the dotfiles 2026-12-03 — read it from git history:
+`git -C ~/dotfiles show 77a07f7:assets/scripts/quickshell/Nino/<file>`
+(`git -C ~/dotfiles ls-tree -r --name-only 77a07f7 assets/scripts/quickshell/Nino`
+lists it). Read for ideas, not for code. The daily copy of *this* Nino
+lives in `~/dotfiles/apps/nino` (made by `assets/scripts/sync-nino`).
 This rebuild is free to deviate heavily from its internals, and aims for
 more granular single-responsibility than that version achieved.
 

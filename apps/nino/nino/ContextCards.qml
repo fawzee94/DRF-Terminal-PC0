@@ -22,6 +22,16 @@ Scope {
     readonly property string servicesOwner: "cards"
     // A keyboard card is open (it holds the keyboard)...
     property bool keyboardOpen: false
+    // Bumped on every open and close, so each popup re-reads its chain...
+    property int chainRevision: 0
+
+    // While a popup is open, a click anywhere but the popups and Nino
+    // closes every popup chain...
+    PopupCatcher {
+        active: root.chainRevision >= 0 && root.popupBoxes().length > 0
+        holes: root.chainRevision >= 0 ? root.popupBoxes().concat([root.ninoBox()]) : []
+        onClicked: root.closeAllPopups()
+    }
 
     // One row per open card. A ListModel, not a JS array: adding or
     // removing a row leaves the other cards alone (a new array would
@@ -36,11 +46,13 @@ Scope {
             ninoPosition: root.ninoPosition
             theme: root.theme
             moduleServices: root.moduleServices
+            // The first popup of a chain hands its keys to the chain's newest...
+            keyTarget: popup && root.chainRevision >= 0 ? root.newestPopupBody(key) : null
             onClosed: root.remove(key)
-            // A corner card starting to close leaves its stack at once...
-            onClosingChanged: if (closing && placeJson !== "null") root.restack(stackKey, placeScreen)
+            onClosingChanged: if (closing) root.closingStarted(key, popup, placeJson, stackKey, placeScreen)
             // The card's view asked for another of its module's cards...
             onOpenCardRequested: (kind, id, args, from) => root.openExtra(module, kind, id, args, from)
+            onCloseChainRequested: root.closeChain(key)
         }
     }
 
@@ -88,8 +100,66 @@ Scope {
         const manifest = ninoSurface.item.readManifest(module);
         const card = manifest === null ? null : Modules.extraCardOf(manifest, module, kind);
         if (card === null) return;
+        // One menu at a time: a new popup closes the other chains, or —
+        // opened from a popup — the other popups that one opened...
+        if (card.popup && from && isPopup(from.owner)) closeOwnedBy(from.owner);
+        else if (card.popup) closeAllPopups();
         add(key, module, card, "beside", from, args, place || null);
         if (place) restack(`${module}/${kind}`, openCards.get(openCards.count - 1).placeScreen);
+    }
+
+    // A card started closing: a corner card leaves its stack at once; a
+    // popup takes the popups it opened with it...
+    function closingStarted(key, popup, placeJson, stackKey, placeScreen) {
+        if (placeJson !== "null") restack(stackKey, placeScreen);
+        if (popup) closeOwnedBy(key);
+        chainRevision++;
+    }
+
+    // Every open popup's box (global px, top-left), for the catcher...
+    function popupBoxes() {
+        const boxes = [];
+        for (let i = 0; i < openCards.count; i++) {
+            const open = cards.objectAt(i);
+            if (open === null || open.closing || !open.popup) continue;
+            const b = open.box();
+            boxes.push({ x: b.x - b.width / 2, y: b.y - b.height / 2, width: b.width, height: b.height });
+        }
+        return boxes;
+    }
+
+    // Nino's box (global px, top-left), live as it moves...
+    function ninoBox() {
+        const nino = ninoSurface.item;
+        return { x: ninoSurface.globalX - nino.width / 2, y: ninoSurface.globalY - nino.height / 2, width: nino.width, height: nino.height };
+    }
+
+    // Close every open popup (the first of each chain takes the rest)...
+    function closeAllPopups() {
+        for (let i = openCards.count - 1; i >= 0; i--) {
+            const open = cards.objectAt(i);
+            if (open !== null && !open.closing && open.popup && !isPopup(openCards.get(i).owner)) open.close();
+        }
+    }
+
+    // Close the popup chain `key` is in: from its first popup down...
+    function closeChain(key) {
+        let first = key;
+        while (isPopup(openCards.get(indexOf(first)).owner)) first = openCards.get(indexOf(first)).owner;
+        const open = cards.objectAt(indexOf(first));
+        if (open !== null && !open.closing) open.close();
+    }
+
+    // The body of the newest open popup in the chain starting at `key`
+    // (following who opened whom), or null: none past `key` itself...
+    function newestPopupBody(key) {
+        let newest = null;
+        for (let i = 0; i < openCards.count; i++) {
+            const open = cards.objectAt(i);
+            if (openCards.get(i).owner !== key || open === null || open.closing || !open.popup) continue;
+            newest = newestPopupBody(openCards.get(i).key) || open.body;
+        }
+        return newest;
     }
 
     // Put a corner stack in place: its open cards on that screen, not
@@ -105,7 +175,7 @@ Scope {
         if (members.length === 0) return;
         const place = JSON.parse(members[0].row.placeJson);
         const monitor = Quickshell.screens.find(s => s.name === screenName) || Quickshell.screens[0];
-        const sizes = members.map(m => ({ width: m.row.cardWidth, height: m.row.cardHeight }));
+        const sizes = members.map(m => ({ width: m.row.cardWidth, height: m.card.body.height }));
         const spots = Placement.cornerStack(place.corner, place.margin, sizes, monitor, 8);
         members.forEach((m, i) => m.card.stackAt(spots[i], monitor));
     }
@@ -117,14 +187,24 @@ Scope {
     function add(key, module, card, spot, from, args, place) {
         const manifest = ninoSurface.item.readManifest(module);
         const services = manifest === null ? {} : Modules.servicesOf(manifest, module);
-        openCards.append({ key: key, module: module, file: card.file, cardWidth: card.width, cardHeight: card.height,
-            keyboard: card.keyboard, spot: spot, usesJson: JSON.stringify(card.uses), servicesJson: JSON.stringify(services),
+        // Only a chain's first popup takes the keyboard; the ones it opens
+        // get their keys from it...
+        const popupChild = card.popup === true && from !== undefined && from !== null && isPopup(from.owner);
+        openCards.append({ key: key, module: module, file: card.file, cardWidth: card.width, cardHeight: card.height, fitHeight: card.fitHeight,
+            keyboard: card.keyboard && !popupChild, popup: card.popup === true, spot: spot, usesJson: JSON.stringify(card.uses), servicesJson: JSON.stringify(services),
             argsJson: JSON.stringify(args), buttonsJson: JSON.stringify(card.buttons),
             frameButtons: card.frameButtons, placeJson: JSON.stringify(place),
             stackKey: key.split("/").slice(0, 2).join("/"), placeScreen: ninoSurface.screen ? ninoSurface.screen.name : "",
             fromX: from ? from.x : 0, fromY: from ? from.y : 0, fromWidth: from ? from.width : 0, fromHeight: from ? from.height : 0,
             fromScreen: from ? from.screen : "", owner: from ? from.owner : "" });
         shareServices();
+        chainRevision++;
+    }
+
+    // Is the open card with this key a popup?
+    function isPopup(key) {
+        const i = indexOf(key);
+        return i !== -1 && openCards.get(i).popup;
     }
 
     // Close every card `owner` opened (each plays its close animation)...
@@ -142,6 +222,7 @@ Scope {
         const i = indexOf(key);
         if (i !== -1) openCards.remove(i);
         shareServices();
+        chainRevision++;
     }
 
     // Tell the module services which open cards use what...

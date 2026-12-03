@@ -38,6 +38,7 @@ Rectangle {
     function tap(gesture) {
         if (gesture === "left") outlined = !outlined;
         if (gesture === "right") marked = !marked;
+        if (gesture === "middle" && root.services.ticker) root.services.ticker.openMenu();
     }
 
     // The shared ticker's seconds, small in a corner...

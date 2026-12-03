@@ -20,6 +20,8 @@ Scope {
     required property string file
     required property real cardWidth
     required property real cardHeight
+    // "fit": as tall as its view, cardHeight at most...
+    required property bool fitHeight
     // Takes the keyboard (see above), and where it spawns: "beside" Nino or "centre"...
     required property bool keyboard
     required property string spot
@@ -53,6 +55,12 @@ Scope {
     required property string placeJson
     required property string stackKey
     required property string placeScreen
+    // A popup (a menu): no drag; keys and chain set by whoever holds the
+    // cards — `keyTarget` is the body of its chain's newest popup...
+    required property bool popup
+    property var keyTarget: null
+    // The card as drawn (its body)...
+    readonly property var body: surface.item
     // The close animation is playing (it can't be stopped or re-opened)...
     readonly property bool closing: cues.closing
 
@@ -61,6 +69,8 @@ Scope {
     // The view asked for another of its module's cards, to open beside
     // this one (`from`: this card's box, as the deck view hands it)...
     signal openCardRequested(string kind, string id, var args, var from)
+    // A popup's view asked to close its whole chain...
+    signal closeChainRequested()
 
     // Spawned parked, beside where Nino is heading, or centred on the
     // cursor's monitor once a reading is in...
@@ -90,7 +100,8 @@ Scope {
             user: ({ module: root.module, uses: JSON.parse(root.usesJson), services: JSON.parse(root.servicesJson) })
             moduleServices: root.moduleServices
             width: root.cardWidth
-            height: root.cardHeight
+            maxHeight: root.cardHeight
+            fitHeight: root.fitHeight
             following: placement.target === "cursor"
             keyboard: root.keyboard
             // Closing: no more clicks or keys (a double Enter launches once)...
@@ -98,8 +109,11 @@ Scope {
             args: JSON.parse(root.argsJson)
             ownButtons: JSON.parse(root.buttonsJson)
             frameButtons: root.frameButtons
+            popup: root.popup
+            keyTarget: root.keyTarget
             onCloseRequested: root.close()
             onOpenCardRequested: (kind, id, args) => root.openCardRequested(kind, id, args, root.box())
+            onCloseChainRequested: root.closeChainRequested()
         }
         chaseStep: root.ninoSurface.chaseStep
         chaseSettings: root.ninoSurface.chaseSettings
@@ -107,6 +121,8 @@ Scope {
         clickThrough: placement.contact === "avoid"
         // ...and the keyboard goes back as soon as it starts closing...
         keyboard: root.keyboard && !root.closing
+        // A popup stays where it opened...
+        draggable: !root.popup
         edgeHold: root.ninoSurface.edgeHold
         dragPopDistance: root.ninoSurface.dragPopDistance
         pointerPopDistance: root.ninoSurface.pointerPopDistance
@@ -162,7 +178,7 @@ Scope {
     // This card's box: centre (global px), size, screen name, and itself
     // as the owner...
     function box() {
-        return { x: surface.globalX, y: surface.globalY, width: cardWidth, height: cardHeight,
+        return { x: surface.globalX, y: surface.globalY, width: cardWidth, height: surface.item.height,
             screen: surface.screen.name, owner: key };
     }
 

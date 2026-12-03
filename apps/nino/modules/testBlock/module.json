@@ -2,16 +2,23 @@
   # A coloured, numbered block for testing the grid. Any size can be set
   # from the entry's "size", so any packing case can be set up from config.
   # Its ticker service counts seconds while any block is shown — every block
-  # shows the same count (one shared service).
+  # shows the same count (one shared service). Middle click opens a test
+  # popup chain (kind menu): ↑ ↓ move, → opens the next level, ← closes
+  # one, Enter closes all; a click on another window closes the chain.
+  # Levels have 3, 40, then 5 rows, to test fit height (40 hits the cap).
   "services": { "ticker": "Ticker.qml" },
   "views": {
     "block": {
       "file": "Block.qml",
-      # Clicks on it: left toggles an accent outline, right shows an R...
-      "taps": ["left", "right"],
+      # Clicks on it: left toggles an accent outline, right shows an R,
+      # middle opens the test popup...
+      "taps": ["left", "right", "middle"],
       "size": [2, 1],
       # The shared ticker, and Nino's cursor (to test sharing Nino's own)...
       "uses": ["ticker", "cursor"]
     }
+  },
+  "cards": {
+    "menu": { "file": "Menu.qml", "width": 140, "height": "fit", "maxHeight": 300, "popup": true }
   }
 }

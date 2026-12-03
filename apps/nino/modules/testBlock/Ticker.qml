@@ -8,6 +8,14 @@ Item {
     // Seconds since this service was made...
     property int seconds: 0
 
+    // Asks Nino for one of the module's cards (the test popup)...
+    signal openCard(string kind, string id, var args, var place)
+
+    // Open the test popup chain's first level...
+    function openMenu() {
+        openCard("menu", "1", { depth: 1 }, null);
+    }
+
     Timer {
         interval: 1000
         repeat: true
