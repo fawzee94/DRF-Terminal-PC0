@@ -1,0 +1,30 @@
+{
+  # Notes as plain .txt files in one folder (option `folder`, made if
+  # missing). icon: a notes glyph; right click opens the list card (or IPC
+  # `shell toggleCard notes`): every note, last edited first, titled by its
+  # first line; type to filter (words, any order, title or text). Left
+  # click opens the note in its own card (sticky notes: several can be
+  # open, they stay when the list closes; a note already open isn't opened
+  # twice). Right click copies the note's text. + makes a new note. A note
+  # saves 1 s after typing stops and when closed; one closed empty is
+  # deleted. Files changed by other apps show when the list is reopened.
+  "services": { "notes": "Service.qml" },
+  "views": {
+    "icon": {
+      "file": "Icon.qml",
+      "size": [1, 1],
+      "uses": ["notes"]
+    }
+  },
+  "card": { "file": "List.qml", "width": 200, "height": 300, "keyboard": true, "uses": ["notes"],
+    "buttons": [{ "name": "add", "glyph": "+" }] },
+  "cards": {
+    "note": { "file": "Note.qml", "width": 200, "height": 240, "keyboard": true, "uses": ["notes"] }
+  },
+  "options": {
+    # Where the notes live ("~" is your home).
+    "folder": { "type": "string", "default": "~/Documents/NinoNotes" },
+    # The icon view's glyph. Default: Nerd Font notes.
+    "glyph": { "type": "string", "default": "󰚹" }
+  }
+}

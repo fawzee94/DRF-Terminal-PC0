@@ -1,0 +1,314 @@
+{
+  # Nino's key list: types, defaults, ranges. This is data, not code — read
+  # by lib/ConfigTools.js, never executed. Written through the same
+  # dialect ConfigTools parses, so it can carry comments like
+  # config.json can.
+  #
+  # Minimal on purpose: just enough fields to prove the load → validate
+  # pipeline end to end. "instances" stays "opaque" (unvalidated,
+  # passed through as-is) until the modes/instance shape actually exists —
+  # see docs/open_items.md.
+  "type": "object",
+
+  "fields": {
+    "background": { "type": "color", "default": "#282828" },
+    "accent": { "type": "color", "default": "#87af5f" },
+    # Colour of module content (text, icons). Box = background, content =
+    # foreground, accent = toggled-on things.
+    "foreground": { "type": "color", "default": "#eeeeee" },
+    # Font for all of Nino: a system font name ("JetBrains Mono") or a font
+    # file path starting with / or ~/ ("~/fonts/Foo.ttf"). "" = default.
+    "font": { "type": "string", "default": "" },
+
+    # Development aid: a magenta outline on every grid cell.
+    "debugGrid": { "type": "bool", "default": false },
+
+    # How often a cursor-polling service asks the compositor for the
+    # pointer's position — there's no watch for it (lore.md L27), only
+    # one-shot queries, so this is a real tuning knob, not decoration.
+    "cursorPollIntervalMs": { "type": "number", "default": 16, "min": 1 },
+
+    # Where Nino sits: three independent switches.
+    # target: what its spot is measured from — anchor (a screen edge
+    # spot, see "anchor"), free (wherever you left it), cursor (trails
+    # the cursor, see "cursorDistance").
+    "target": { "type": "choice", "values": ["anchor", "free", "cursor"], "default": "anchor" },
+    # screen: which monitor it lives on — fixed (stays on its monitor),
+    # cursor (moves to whichever monitor the cursor is on).
+    "screen": { "type": "choice", "values": ["fixed", "cursor"], "default": "fixed" },
+    # contact: avoid (clicks pass through, it gets out of the cursor's
+    # way and comes back) or interact (clickable and draggable).
+    "contact": { "type": "choice", "values": ["avoid", "interact"], "default": "interact" },
+    # The order IPC cycleTargets steps through targets, wrapping round;
+    # leave one out to skip it.
+    "targetCycle": { "type": "list", "entry": { "type": "string" }, "default": ["anchor", "free", "cursor"] },
+    # The monitor Nino starts on (and stays on while screen is fixed).
+    # Empty or unknown means the first monitor.
+    "startupScreen": { "type": "string", "default": "" },
+
+    # Nino's states: any number, each named (any name), switched over IPC
+    # (setState name) and independent of position. Order is config
+    # order — except names made only of digits ("1", "2"), which JSON
+    # objects always put first. No states at all: no Nino. Each sets the box's
+    # width, height and corner radius, in px, and its module grid:
+    # cellWidth × cellHeight px per cell (a zoom; cells needn't be square),
+    # cellGap px between cells (both ways),
+    # modulesPadding px kept clear inside the box edge, gridAlignment where
+    # the grid sits in the box per axis (moves it by under one cell — the
+    # grid fills the box), rowAlignment where each row's contents sit along
+    # it (rows tied by a tall module move together; may land on half a cell).
+    # state: the state Nino starts in, by name; empty or unknown → the
+    # first state (unknown warns).
+    "state": { "type": "string", "default": "" },
+    # The order IPC cycleStates steps through states, wrapping round; leave
+    # one out to skip it. Empty: every state, in config order.
+    "stateCycle": { "type": "list", "entry": { "type": "string" }, "default": [] },
+    # frame (per state): the tarot-card frame, a line and symbol in accent,
+    # under the modules, inset from the card edge (inset: top, left, right; bottomInset: bottom),
+    # `width` px thick. `symbol` (one character, in `font`, symbolSize px)
+    # sits in a gap at the bottom centre. Modules never go into the bottom
+    # band (bottomInset + half the symbol); elsewhere they may cross the frame.
+    # overflow (per state): more modules than fit — none: show what fits;
+    # scroll: one tall grid, the wheel scrolls, edges fade; deck: cards of
+    # modules, the wheel goes card to card (animations.deck).
+    # stateDefaults: what states share. Each state is this block with the
+    # state's own fields on top — objects merge key by key, lists and
+    # values replace whole (a state's modules replace the shared list).
+    # Checked only through the states it fills.
+    "stateDefaults": { "type": "opaque", "default": {} },
+    "states": {
+      "type": "map",
+      "default": {},
+      "entry": { "type": "object", "fields": {
+        "width": { "type": "number", "default": 200, "min": 1 },
+        "height": { "type": "number", "default": 100, "min": 1 },
+        "radius": { "type": "number", "default": 12, "min": 0 },
+        "cellWidth": { "type": "number", "default": 40, "min": 1 },
+        "cellHeight": { "type": "number", "default": 40, "min": 1 },
+        "cellGap": { "type": "number", "default": 4, "min": 0 },
+        "modulesPadding": { "type": "number", "default": 8, "min": 0 },
+        "gridAlignment": { "type": "object", "fields": {
+          "horizontal": { "type": "choice", "values": ["start", "center", "end"], "default": "center" },
+          "vertical": { "type": "choice", "values": ["start", "center", "end"], "default": "center" } } },
+        "frame": { "type": "object", "fields": {
+          "inset": { "type": "number", "default": 4, "min": 0 },
+          "bottomInset": { "type": "number", "default": 10, "min": 0 },
+          "width": { "type": "number", "default": 1, "min": 0 },
+          "symbol": { "type": "string", "default": "✦" },
+          "symbolSize": { "type": "number", "default": 10, "min": 1 } } },
+        "overflow": { "type": "choice", "values": ["none", "scroll", "deck"], "default": "none" },
+        "rowAlignment": { "type": "choice", "values": ["start", "center", "end"], "default": "center" },
+        # The resting spot for target "anchor". Edge picks the side of the
+        # screen, alignment slides along that side, margin keeps a gap from
+        # the screen's edges. drop: what a drop does — go back to the anchor
+        # (snapBack), or make the nearest anchor spot on the drop screen the
+        # new (runtime-only) anchor (reanchor). A reanchor drop is kept across
+        # state switches (used by states whose drop is reanchor) until a reload.
+        "anchor": {
+          "type": "object",
+          "fields": {
+            "edge": { "type": "choice", "values": ["top", "bottom", "left", "right"], "default": "bottom" },
+            "alignment": { "type": "choice", "values": ["start", "center", "end"], "default": "center" },
+            "margin": { "type": "number", "default": 20, "min": 0 },
+            "drop": { "type": "choice", "values": ["snapBack", "reanchor"], "default": "snapBack" }
+          }
+        },
+
+        # How Nino sits next to the cursor (target "cursor"), and how far it
+        # keeps away when avoiding. targetDistance: px from the cursor to
+        # Nino's box edge. bearing: free = along the line from the cursor to
+        # Nino; fixed = always at `angle` (compass degrees: 0 above, 90 right,
+        # 135 below-right). A dodge always goes straight away from the cursor.
+        "cursorDistance": {
+          "type": "object",
+          "fields": {
+            "targetDistance": { "type": "number", "default": 40, "min": 0 },
+            "bearing": { "type": "choice", "values": ["free", "fixed"], "default": "free" },
+            "angle": { "type": "number", "default": 135, "min": 0 }
+          }
+        },
+        # Modules on this state's grid. fillAvailableSpace: later modules may
+        # go back into gaps left earlier. modules: the list, in order — each
+        # entry's fields are in "moduleEntry" below, plus that module's own
+        # options.
+        "fillAvailableSpace": { "type": "bool", "default": true },
+        "modules": { "type": "list", "entry": { "type": "opaque" }, "default": [] },
+        # Clicks on Nino's body: a shell command per gesture ("" = nothing). A
+        # module that lists the gesture in its "taps" takes it first. Setting a
+        # double makes that button's single click wait for it (the system's
+        # double-click time); leave doubles empty for instant clicks.
+        "clicks": { "type": "object", "fields": {
+          "left": { "type": "string", "default": "" },
+          "middle": { "type": "string", "default": "" },
+          "right": { "type": "string", "default": "" },
+          "doubleLeft": { "type": "string", "default": "" },
+          "doubleMiddle": { "type": "string", "default": "" },
+          "doubleRight": { "type": "string", "default": "" } } } } }
+    },
+
+    # Context cards: a module's control panel, opened by right-clicking one
+    # of its views, in its own window beside Nino (size from the module).
+    # Same tarot look as Nino: `radius`, and a frame like a state's, with
+    # the buttons (● follow/park, ▼ close, buttonSize px) in its bottom gap.
+    "contextCards": { "type": "object", "fields": {
+      "radius": { "type": "number", "default": 8, "min": 0 },
+      "frame": { "type": "object", "fields": {
+        "inset": { "type": "number", "default": 3, "min": 0 },
+        "bottomInset": { "type": "number", "default": 5, "min": 0 },
+        "width": { "type": "number", "default": 1, "min": 0 },
+        "buttonSize": { "type": "number", "default": 12, "min": 1 } } },
+      # A following card's distance from the cursor (fields as a state's
+      # cursorDistance).
+      "cursorDistance": { "type": "object", "fields": {
+        "targetDistance": { "type": "number", "default": 40, "min": 0 },
+        "bearing": { "type": "choice", "values": ["free", "fixed"], "default": "free" },
+        "angle": { "type": "number", "default": 135, "min": 0 } } } } },
+
+    # Deck view (IPC toggleDeckView): every deck card of `state` (a name
+    # in "states") spread over the dimmed screen at once, `gap` px apart
+    # and from the screen's edges. Empty state = no deck view.
+    "deckView": { "type": "object", "fields": {
+      "state": { "type": "string", "default": "" },
+      "gap": { "type": "number", "default": 24, "min": 0 } } },
+
+    # How Nino animates, per animated thing: which style from its menu
+    # ("none" = instant / no cue), how long, and Qt's easing curve name in
+    # lower camel case (linear, outQuad, inOutCubic, outBack...).
+    # stateChange: morph between states. deck: changing card (overflow deck)
+    # — tuck (slides up behind and back), flip (turns over), stack (the
+    # card slides off up-right, back behind the next). placementChange: a pulse when
+    # target, screen or contact switches. dragHold: while Nino is held
+    # for a drag. launch: on start. close: before exiting (IPC quit).
+    # follow: how Nino travels to a new spot — glide (eased, straight
+    # line) or none (jumps). It has no durationMs/curve: it chases a target
+    # that keeps moving. speed: glide speed in px per ms. easeMs: ease
+    # in/out time. catchUp: how hard Nino hurries when it's behind, per
+    # second — 200px behind at 8 glides at 1600px/s. 0 = always `speed`.
+    "animations": {
+      "type": "object",
+      "fields": {
+        "stateChange": {
+          "type": "object",
+          "fields": {
+            "style": { "type": "choice", "values": ["none", "morph"], "default": "morph" },
+            "durationMs": { "type": "number", "default": 250, "min": 0 },
+            "curve": { "type": "choice", "values": ["linear", "inQuad", "outQuad", "inOutQuad", "inCubic", "outCubic", "inOutCubic", "inQuart", "outQuart", "inOutQuart", "inQuint", "outQuint", "inOutQuint", "inSine", "outSine", "inOutSine", "inExpo", "outExpo", "inOutExpo", "inCirc", "outCirc", "inOutCirc", "inBack", "outBack", "inOutBack", "inElastic", "outElastic", "inOutElastic", "inBounce", "outBounce", "inOutBounce"], "default": "outCubic" }
+          }
+        },
+        "textScroll": {
+          "type": "object",
+          "fields": {
+            "speed": { "type": "number", "default": 2, "min": 0 },
+            "pauseMs": { "type": "number", "default": 1000, "min": 0 }
+          }
+        },
+        "deck": {
+          "type": "object",
+          "fields": {
+            "style": { "type": "choice", "values": ["none", "tuck", "flip", "stack"], "default": "tuck" },
+            "durationMs": { "type": "number", "default": 300, "min": 0 },
+            "curve": { "type": "choice", "values": ["linear", "inQuad", "outQuad", "inOutQuad", "inCubic", "outCubic", "inOutCubic", "inQuart", "outQuart", "inOutQuart", "inQuint", "outQuint", "inOutQuint", "inSine", "outSine", "inOutSine", "inExpo", "outExpo", "inOutExpo", "inCirc", "outCirc", "inOutCirc", "inBack", "outBack", "inOutBack", "inElastic", "outElastic", "inOutElastic", "inBounce", "outBounce", "inOutBounce"], "default": "inOutQuad" }
+          }
+        },
+        "placementChange": {
+          "type": "object",
+          "fields": {
+            "style": { "type": "choice", "values": ["none", "bump", "blink"], "default": "bump" },
+            "durationMs": { "type": "number", "default": 220, "min": 0 },
+            "curve": { "type": "choice", "values": ["linear", "inQuad", "outQuad", "inOutQuad", "inCubic", "outCubic", "inOutCubic", "inQuart", "outQuart", "inOutQuart", "inQuint", "outQuint", "inOutQuint", "inSine", "outSine", "inOutSine", "inExpo", "outExpo", "inOutExpo", "inCirc", "outCirc", "inOutCirc", "inBack", "outBack", "inOutBack", "inElastic", "outElastic", "inOutElastic", "inBounce", "outBounce", "inOutBounce"], "default": "outQuad" }
+          }
+        },
+        "dragHold": {
+          "type": "object",
+          "fields": {
+            "style": { "type": "choice", "values": ["none", "zoom", "lift"], "default": "zoom" },
+            "durationMs": { "type": "number", "default": 120, "min": 0 },
+            "curve": { "type": "choice", "values": ["linear", "inQuad", "outQuad", "inOutQuad", "inCubic", "outCubic", "inOutCubic", "inQuart", "outQuart", "inOutQuart", "inQuint", "outQuint", "inOutQuint", "inSine", "outSine", "inOutSine", "inExpo", "outExpo", "inOutExpo", "inCirc", "outCirc", "inOutCirc", "inBack", "outBack", "inOutBack", "inElastic", "outElastic", "inOutElastic", "inBounce", "outBounce", "inOutBounce"], "default": "outQuad" }
+          }
+        },
+        "launch": {
+          "type": "object",
+          "fields": {
+            "style": { "type": "choice", "values": ["none", "grow", "fade", "pop"], "default": "pop" },
+            "durationMs": { "type": "number", "default": 300, "min": 0 },
+            "curve": { "type": "choice", "values": ["linear", "inQuad", "outQuad", "inOutQuad", "inCubic", "outCubic", "inOutCubic", "inQuart", "outQuart", "inOutQuart", "inQuint", "outQuint", "inOutQuint", "inSine", "outSine", "inOutSine", "inExpo", "outExpo", "inOutExpo", "inCirc", "outCirc", "inOutCirc", "inBack", "outBack", "inOutBack", "inElastic", "outElastic", "inOutElastic", "inBounce", "outBounce", "inOutBounce"], "default": "outBack" }
+          }
+        },
+        "follow": {
+          "type": "object",
+          "fields": {
+            "style": { "type": "choice", "values": ["none", "glide"], "default": "glide" },
+            "speed": { "type": "number", "default": 0.02, "min": 0 },
+            "easeMs": { "type": "number", "default": 120, "min": 0 },
+            "catchUp": { "type": "number", "default": 8, "min": 0 }
+          }
+        },
+        "screenCross": {
+          "type": "object",
+          "fields": {
+            "style": { "type": "choice", "values": ["none", "splat"], "default": "splat" },
+            "maxSquish": { "type": "number", "default": 0.5, "min": 0 },
+            "dragPopDistance": { "type": "number", "default": 35, "min": 0 },
+            "followPopDistance": { "type": "number", "default": 100, "min": 0 },
+            "durationMs": { "type": "number", "default": 380, "min": 0 },
+            "curve": { "type": "choice", "values": ["linear", "inQuad", "outQuad", "inOutQuad", "inCubic", "outCubic", "inOutCubic", "inQuart", "outQuart", "inOutQuart", "inQuint", "outQuint", "inOutQuint", "inSine", "outSine", "inOutSine", "inExpo", "outExpo", "inOutExpo", "inCirc", "outCirc", "inOutCirc", "inBack", "outBack", "inOutBack", "inElastic", "outElastic", "inOutElastic", "inBounce", "outBounce", "inOutBounce"], "default": "outBack" }
+          }
+        },
+        "close": {
+          "type": "object",
+          "fields": {
+            "style": { "type": "choice", "values": ["none", "shrink", "fade", "pop"], "default": "pop" },
+            "durationMs": { "type": "number", "default": 200, "min": 0 },
+            "curve": { "type": "choice", "values": ["linear", "inQuad", "outQuad", "inOutQuad", "inCubic", "outCubic", "inOutCubic", "inQuart", "outQuart", "inOutQuart", "inQuint", "outQuint", "inOutQuint", "inSine", "outSine", "inOutSine", "inExpo", "outExpo", "inOutExpo", "inCirc", "outCirc", "inOutCirc", "inBack", "outBack", "inOutBack", "inElastic", "outElastic", "inOutElastic", "inBounce", "outBounce", "inOutBounce"], "default": "inBack" }
+          }
+        }
+      }
+    },
+
+    # Modules that run whatever the state (a wallpaper): each entry names a
+    # module ("module") plus that module's own options. Every service the
+    # module declares runs while it's listed. Fields in "desktopEntry".
+    "desktop": { "type": "list", "entry": { "type": "opaque" }, "default": [] },
+
+    # Opaque: whatever the config puts here is handed back untouched,
+    # no type-checking yet.
+    "instances": { "type": "opaque", "default": [] }
+  },
+
+  # One entry of "modules": Nino's own fields. Every other key in an entry
+  # is the module's option, checked against its module.json. module: the
+  # folder in modules/; view: one of its views; size: [width, height] in
+  # whole cells (left out: the view's own size; too big: hidden); fullRow: sits
+  # alone in its row (an item view: its items, as one group, own their rows).
+  "moduleEntry": {
+    "type": "object",
+    "fields": {
+      "module": { "type": "string", "default": "" },
+      "view": { "type": "string", "default": "" },
+      "size": { "type": "opaque" },
+      "fullRow": { "type": "bool", "default": false }
+    }
+  },
+
+  # One entry of "desktop": Nino's own field. Every other key is the
+  # module's option, checked against its module.json.
+  "desktopEntry": {
+    "type": "object",
+    "fields": {
+      "module": { "type": "string", "default": "" }
+    }
+  },
+
+  # One separator entry of "modules" (it has "separator", no "module"):
+  # break (next entry on a new row), row (a whole row; style: line or
+  # blank) or cell (one empty cell). fence: later modules never backfill
+  # before it — left out, break and row fence, a cell doesn't.
+  "separatorEntry": {
+    "type": "object",
+    "fields": {
+      "separator": { "type": "string", "default": "" },
+      "style": { "type": "string", "default": "line" },
+      "fence": { "type": "opaque" }
+    }
+  }
+}

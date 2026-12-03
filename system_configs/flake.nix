@@ -4,9 +4,11 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
-    # Hako, my text editor: pinned to a release tag of its repo
+    # Hako, my text editor: a release copied into the dotfiles by
+    # assets/scripts/sync-hako <tag> (absolute: the rebuild reads this
+    # flake from /etc/nixos, where a relative path would miss it)
     hako = {
-      url = "git+file:///home/fwz/Claude/textblocks?ref=refs/tags/v0.2";
+      url = "path:/home/fwz/dotfiles/apps/hako";
       # same Godot as the system: nothing extra to download
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };

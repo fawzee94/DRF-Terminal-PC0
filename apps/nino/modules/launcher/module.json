@@ -1,0 +1,21 @@
+{
+  # A keyboard-first launcher. icon: a magnifying glass; left click opens
+  # the launcher card beside Nino. IPC `shell toggleCard launcher` opens it
+  # centred on the cursor's monitor. Type to search apps (and their
+  # actions), folders and files in home (fzf if installed); empty, it lists
+  # the last 20 launched, opened, copied or run. `>` + a command runs it
+  # (bash -ic, detached; its own history of 100; a space before `>` keeps
+  # it unsaved). Enter launches, Esc or ▼ closes; a click on another
+  # window just takes the keyboard there (click the card to get it back).
+  "views": {
+    "icon": {
+      "file": "Icon.qml",
+      "size": [1, 1]
+    }
+  },
+  "card": { "file": "Card.qml", "width": 180, "height": 293, "keyboard": true, "openOn": "left" },
+  "options": {
+    # The icon view's glyph. Default: Nerd Font magnifying glass.
+    "glyph": { "type": "string", "default": "" }
+  }
+}

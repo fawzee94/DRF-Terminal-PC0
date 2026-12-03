@@ -1,0 +1,31 @@
+{
+  # Output volume and mute (the default sink), live from PipeWire.
+  # icon: a speaker glyph by level, left click mutes. percent: "42%".
+  # slider: a horizontal bar, press or drag sets 0–100 % (Nino can't be
+  # dragged from it); icon and slider show at most 100 %, percent the real
+  # value ("150%").
+  "views": {
+    "icon": {
+      "file": "Icon.qml",
+      "taps": ["left"],
+      "size": [1, 1]
+    },
+    "percent": {
+      "file": "Percent.qml",
+      "size": [1, 1]
+    },
+    "slider": {
+      "file": "Slider.qml",
+      "size": [3, 1]
+    }
+  },
+  "options": {
+    # Glyphs by level (high > 66 %, medium > 33 %, low > 0) and for mute.
+    # Defaults: Nerd Font Material Design volume icons.
+    "glyphs": { "type": "object", "fields": {
+      "high": { "type": "string", "default": "󰕾" },
+      "medium": { "type": "string", "default": "󰖀" },
+      "low": { "type": "string", "default": "󰕿" },
+      "mute": { "type": "string", "default": "󰝟" } } }
+  }
+}

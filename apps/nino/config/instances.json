@@ -1,0 +1,6 @@
+[
+  # Placeholder — just enough to prove a split file loads. Real instance
+  # fields (modes, motion settings, module layout) arrive once the
+  # "motion"/"host" parts exist.
+  { "id": "nino1" }
+]

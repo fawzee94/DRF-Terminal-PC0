@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Copy one release (a git tag) of Hako's development repo into the dotfiles,
+# where the system flake builds it from (apps/hako).
+# Usage: sync-hako v0.2   — then: nix flake update hako --flake ~/dotfiles/system_configs
+set -euo pipefail
+
+tag="${1:?usage: sync-hako <tag>  (e.g. v0.2)}"
+src="$HOME/Claude/textblocks"
+dest="$HOME/dotfiles/apps/hako"
+
+# Stop before touching anything if the tag doesn't exist...
+git -C "$src" rev-parse --verify --quiet "refs/tags/$tag" >/dev/null || { echo "sync-hako: no tag $tag in $src" >&2; exit 1; }
+
+# A fresh copy of exactly what the tag holds (nothing uncommitted)...
+rm -rf "$dest"
+mkdir -p "$dest"
+git -C "$src" archive "$tag" | tar -x -C "$dest"
+echo "sync-hako: $tag → $dest"
+echo "next: nix flake update hako --flake ~/dotfiles/system_configs, then rebuild"

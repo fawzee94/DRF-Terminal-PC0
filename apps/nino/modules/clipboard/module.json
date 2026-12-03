@@ -1,0 +1,25 @@
+{
+  # Clipboard history (text, files, images) from cliphist. Needs cliphist
+  # and wl-clipboard installed, and cliphist recording; Nino only reads
+  # and copies. Record at login with (a plain `wl-paste --watch cliphist
+  # store` keeps only a copied file's path, as text):
+  #   wl-paste --watch sh -c 'if wl-paste --list-types | grep -qx text/uri-list; then wl-paste --type text/uri-list | cliphist store; else cliphist store; fi'
+  # icon: a clipboard glyph; right click opens the card. IPC
+  # `shell toggleCard clipboard` opens it from a keybind. The card lists
+  # the history newest first; type to filter (words, any order), ↑ ↓ or
+  # hover to select, Enter or a click copies it and closes the card.
+  # Files are copied back as files. Esc or ▼ closes; a click on another
+  # window just takes the keyboard there (click the card to get it back).
+  "services": { "history": "History.qml" },
+  "views": {
+    "icon": {
+      "file": "Icon.qml",
+      "size": [1, 1]
+    }
+  },
+  "card": { "file": "Card.qml", "width": 180, "height": 293, "keyboard": true, "uses": ["history"] },
+  "options": {
+    # The icon view's glyph. Default: Nerd Font clipboard.
+    "glyph": { "type": "string", "default": "󰅌" }
+  }
+}

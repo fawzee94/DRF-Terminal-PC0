@@ -1,0 +1,25 @@
+{
+  # Connection status, live from NetworkManager (Quickshell.Networking).
+  # icon: one glyph — wired, wifi by signal bars, a "limited" variant when
+  # connected without internet, wifi off, or offline. Wired wins when both
+  # are up. Unknown connectivity (checks off) counts as fine.
+  "views": {
+    "icon": {
+      "file": "Icon.qml",
+      "size": [1, 1]
+    }
+  },
+  "options": {
+    # Glyph per status. Defaults: Nerd Font Material Design icons.
+    "glyphs": { "type": "object", "fields": {
+      "wired": { "type": "string", "default": "󰈀" },
+      "wiredLimited": { "type": "string", "default": "󰌚" },
+      "wifi1": { "type": "string", "default": "󰤟" },
+      "wifi2": { "type": "string", "default": "󰤢" },
+      "wifi3": { "type": "string", "default": "󰤥" },
+      "wifi4": { "type": "string", "default": "󰤨" },
+      "wifiLimited": { "type": "string", "default": "󰤫" },
+      "wifiOff": { "type": "string", "default": "󰖪" },
+      "offline": { "type": "string", "default": "󰲛" } } }
+  }
+}

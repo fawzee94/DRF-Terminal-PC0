@@ -1,0 +1,22 @@
+[gd_scene format=3 uid="uid://bwwgge12j7wl8"]
+
+[ext_resource type="Script" uid="uid://blsgixid27ad7" path="res://standalone/current_file_label.gd" id="1_a2adu"]
+
+[node name="CurrentFileLabel" type="HBoxContainer" unique_id=201850867]
+script = ExtResource("1_a2adu")
+
+[node name="ExtLabel" type="Label" parent="." unique_id=2087719747]
+layout_mode = 2
+size_flags_vertical = 8
+theme_type_variation = &"ExtLabel"
+
+[node name="DotLabel" type="Label" parent="." unique_id=12314612]
+layout_mode = 2
+size_flags_vertical = 8
+theme_type_variation = &"DotLabel"
+text = "•"
+
+[node name="NameLabel" type="Label" parent="." unique_id=1140477564]
+layout_mode = 2
+size_flags_vertical = 8
+text_overrun_behavior = 3

@@ -1,0 +1,66 @@
+{
+  # The window manager (mango) from Nino. Service `mango` streams mango's
+  # monitors, tags and layouts (`mmsg watch all-monitors`); service
+  # `windows` streams every window (`mmsg watch all-clients`). Each runs
+  # while a view using it is shown, and runs the clicks that change mango.
+  # Clicking another screen's tag or layout moves focus to that screen.
+  # tag: item view — one grid entry per tag (tag 0, the special tag, last
+  # on each monitor); left click switches to it (tag 0: shows / hides the
+  # special tag). With monitor "all", `groupSeparator` sits between monitors.
+  # windowIcon / windowRow: item views — one grid entry per open window
+  # (its icon, or a row with icon + title; give a row "fullRow": true).
+  # Double left focuses it (a hidden one comes up on Nino's screen),
+  # middle closes it.
+  # layout: the active tag's layout, left click steps through `cycle`.
+  "services": { "mango": "Mango.qml", "windows": "Windows.qml" },
+  "views": {
+    "tag": {
+      "file": "Tag.qml",
+      "items": "TagItems.qml",
+      "taps": ["left"],
+      "size": [1, 1],
+      "uses": ["mango", "windows", "screen"]
+    },
+    "windowIcon": {
+      "file": "WindowIcon.qml",
+      "items": "WindowItems.qml",
+      "taps": ["doubleLeft", "middle"],
+      "size": [1, 1],
+      "uses": ["windows", "mango", "screen"]
+    },
+    "windowRow": {
+      "file": "WindowRow.qml",
+      "items": "WindowItems.qml",
+      "taps": ["doubleLeft", "middle"],
+      "size": [5, 1],
+      "uses": ["windows", "mango", "screen"]
+    },
+    "layout": {
+      "file": "Layout.qml",
+      "taps": ["left"],
+      "size": [1, 1],
+      "uses": ["mango", "screen"]
+    }
+  },
+  "options": {
+    # Which monitor: "nino" (the screen Nino is on), "focused", a monitor
+    # name ("DP-1"), or "all" (tag: every monitor's, groupSeparator between; windows: every
+    # monitor's; layout falls back to "nino")...
+    "monitor": { "type": "string", "default": "nino" },
+    # Tags drawn as dots or as their numbers...
+    "style": { "type": "choice", "values": ["dots", "numbers"], "default": "dots" },
+    # tag with monitor "all": the separator between monitors — any separator
+    # entry, e.g. { "separator": "row", "style": "line" }, or false for none...
+    "groupSeparator": { "type": "opaque", "default": { "separator": "break" } },
+    # windowIcon / windowRow: which windows on the chosen monitor(s) —
+    # "monitor" = all of them plus every hidden scratchpad / tag-0 window,
+    # "tag" = only the active tags' (and tag 0's while shown)...
+    "scope": { "type": "choice", "values": ["monitor", "tag"], "default": "monitor" },
+    # Layout names a click steps through, e.g. ["dwindle", "tile", "monocle"];
+    # empty = all of mango's, in its order...
+    "cycle": { "type": "list", "entry": { "type": "string" }, "default": [] },
+    # Own text per layout, by symbol or name, e.g. { "DW": "◆", "tile": "▥" };
+    # others show mango's symbol...
+    "glyphs": { "type": "opaque", "default": {} }
+  }
+}

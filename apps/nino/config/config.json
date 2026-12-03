@@ -1,0 +1,228 @@
+{
+  # Colors
+  "background": "#b3282828",
+  "accent": "#87af5f",
+  "foreground": "#e6eeeeee",
+  
+  "font": "/home/fwz/dotfiles/apps/nino/fonts/Cripty-Regular.ttf",
+  
+  "debugGrid": false,           # cell outlines, development aid
+
+  "cursorPollIntervalMs": 16,
+  
+  # Where Nino sits: three independent switches (fields in schema.json).
+  # IPC: setTarget, setScreen, setContact.
+  "target": "cursor",            # anchor | free | cursor
+  "screen": "cursor",            # fixed | cursor
+  "contact": "interact",            # avoid | interact
+  "targetCycle": ["cursor", "free"],   # IPC cycleTargets order
+  "startupScreen": "DP-1",
+
+  # What every state shares; a state lists only where it differs.
+  "stateDefaults": {
+    "anchor": {
+      "edge": "top",
+      "alignment": "end",
+      "margin": 20,
+      "drop": "reanchor"
+    },
+
+    # How Nino sits next to the cursor, and how far it keeps away when avoiding.
+    "cursorDistance": {
+      "targetDistance": 40,
+      "bearing": "free",
+      "angle": 135
+    },
+
+    "fillAvailableSpace": false,
+
+    "modules": [],
+
+    # Shell command per click on Nino's body ("" = nothing)
+    "clicks": {
+      "left": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell cycleStates",
+      "middle": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell cycleTargets",
+      "right": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell setState mini",
+      "doubleLeft": "",
+      "doubleMiddle": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell toggleInteract",
+      "doubleRight": ""
+    },
+
+    "gridAlignment": { "horizontal": "center", "vertical": "start" },  # start | center | end
+    "rowAlignment": "center",     # start | center | end
+    "frame": { "symbol": "󰛐" }
+  },
+ 
+  # Modules that run whatever the state. The wallpaper: these options only
+  # seed the first run; after that the card's settings are kept in
+  # Quickshell's state folder (wallpaper.json).
+  "desktop": [
+  { "module": "wallpaper" },
+  { "module": "notifications" },
+  ],
+
+  # Nino's state, switched over IPC: setState. Independent of
+  # where Nino is or how it follows.
+  "state": "mini",
+  "deckView": { "state": "deckSpread" },
+  "stateCycle": ["mini", "regular"],      # IPC cycleStates order
+  "states": {
+    "mini": {
+      "width": 27,
+      "height": 43,
+      "radius": 4,
+      "cellWidth": 20,
+      "cellHeight": 28,
+      "cellGap": 0,
+      "modulesPadding": 3,
+      "frame": {
+        "inset": 2,
+        "bottomInset": 3,
+        "width": 0.5,
+        "symbolSize": 12
+      },
+      "overflow": "deck",          # none | scroll | deck
+      "modules": [
+        { "module": "timekeeping", "view": "digitalClock", "size": [1, 1], "format": "HH\nmm" },
+        { "module": "notifications", "view": "icon", "size": [1, 1] },
+        { "module": "notes", "view": "icon", "size": [1, 1]},
+        { "module": "clipboard", "view": "icon", "size": [1, 1]},
+        { "module": "mango", "view": "layout", "size": [1, 1], "cycle": ["dwindle", "tile", "grid"] },
+        { "module": "launcher", "view": "icon", "size": [1, 1] },
+        { "module": "network", "view": "icon", "size": [1, 1]}
+      ]
+    },
+    "regular": {
+      "width": 89,
+      "height": 146,
+      "radius": 8,
+      "cellWidth": 14,
+      "cellHeight": 18,
+      "cellGap": 2,
+      "modulesPadding": 4,
+      "frame": {
+        "inset": 3,
+        "bottomInset": 4,
+        "width": 1,
+        "symbolSize": 20
+      },
+      "overflow": "deck",         # none | scroll | deck
+      "modules": [
+        { "module": "mango", "view": "tag", "monitor": "nino", "style": "numbers", "size": [1, 1] },
+        { "separator": "break", "style": "line" },
+        { "module": "timekeeping", "view": "digitalClock", "size": [5, 2], "format": "HH:mm", "fullRow": true },
+        { "module": "timekeeping", "view": "digitalClock", "size": [5, 1], "format": "dd dddd",  "fullRow": true },
+        { "separator": "break", "style": "line" },
+        { "module": "audio", "view": "icon", "size": [1, 1]},
+        { "module": "audio", "view": "slider", "size": [3, 1]},
+        { "separator": "break", "style": "line" },
+        { "module": "mango", "view": "windowIcon", "size": [1, 1] },
+        { "separator": "row", "style": "line" },
+        { "module": "mango", "view": "windowRow", "size": [5, 1], "fullRow": true, "monitor": "all" },
+        ]
+    },
+    "deckSpread": {
+      "width": 44,
+      "height": 76,
+      "radius": 4,
+      "cellWidth": 12,
+      "cellHeight": 14,
+      "cellGap": 0,
+      "modulesPadding": 0,
+      "frame": {
+        "inset": 2,
+        "bottomInset": 3,
+        "width": 0.5,
+        "symbolSize": 16
+      },
+      "overflow": "deck",          # none | scroll | deck
+      # One cell here: the clock at 1×1 (the shared list's is 2×1).
+      "modules": [
+        { "module": "timekeeping", "view": "digitalClock", "size": [3, 2], "format": "HH:mm" },
+        { "module": "timekeeping", "view": "digitalClock", "size": [3, 2], "format": "dd dddd" },
+        { "module": "notifications", "view": "icon", "size": [3, 4] },
+        { "module": "audio", "view": "icon", "size": [3, 3], "fullRow": true},
+        { "module": "audio", "view": "slider", "size": [3, 1]},
+        { "module": "launcher", "view": "icon", "size": [3, 4] },
+        { "module": "wallpaper", "view": "glyph", "size": [3, 4] },
+        { "module": "notes", "view": "icon", "size": [3, 4]},
+        { "module": "clipboard", "view": "icon", "size": [3, 4]},
+        { "module": "network", "view": "icon", "size": [3, 4]},
+        { "module": "mango", "view": "windowIcon", "size": [3, 4] },
+        
+      ]
+    },
+  },
+
+  # Context cards: a module's control panel, right-click one of its views.
+  "contextCards": {
+    "radius": 8,
+    "frame": {
+      "inset": 3,
+      "bottomInset": 6,
+      "width": 1,
+      "buttonSize": 12
+    },
+    # A following card's distance from the cursor.
+    "cursorDistance": {
+      "targetDistance": 40,
+      "bearing": "free",
+      "angle": 135
+    }
+  },
+
+  # How Nino animates: a style from each thing's menu ("none" = instant),
+  # its length and its curve (menus and curve names in schema.json).
+  "animations": {
+    "stateChange": {
+      "style": "morph",
+      "durationMs": 250,
+      "curve": "outCubic"
+    },
+    "deck": {
+      "style": "stack",
+      "durationMs": 280,
+      "curve": "inOutQuad"
+    },
+    "placementChange": {
+      "style": "bump",
+      "durationMs": 220,
+      "curve": "outQuad"
+    },
+    "dragHold": {
+      "style": "zoom",
+      "durationMs": 120,
+      "curve": "outQuad"
+    },
+    "launch": {
+      "style": "pop",
+      "durationMs": 300,
+      "curve": "outBack"
+    },
+    "close": {
+      "style": "pop",
+      "durationMs": 200,
+      "curve": "inBack"
+    },
+    "follow": {
+      "style": "glide",
+      "speed": 0.02,
+      "easeMs": 120,
+      "catchUp": 8
+    },
+    "screenCross": {
+      "style": "splat",
+      "maxSquish": 0.5,
+      "dragPopDistance": 35,
+      "followPopDistance": 100,
+      "durationMs": 380,
+      "curve": "outBack"
+    }
+  },
+
+  # A string here, not inline data: the loader follows this to
+  # instances.json and inlines whatever it finds, the way any field can
+  # point at another file in this folder instead of holding its value
+  # directly.
+  "instances": "instances.json"
+}

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Copy Nino's development repo into the dotfiles (apps/nino), the copy that
+# runs every day: committed code only (no docs), plus the live config with
+# its paths moved into the dotfiles — the copy's clicks drive the copy, and
+# its font travels with it (so the laptop has it too).
+# Usage: sync-nino   — then restart the dotfiles Nino (SUPER+L).
+set -euo pipefail
+
+src="$HOME/Claude/Nino"
+dest="$HOME/dotfiles/apps/nino"
+config="$src/config/config.json"
+
+# A fresh copy of the last commit, docs left out...
+rm -rf "$dest"
+mkdir -p "$dest"
+git -C "$src" archive HEAD -- . ':!docs' | tar -x -C "$dest"
+
+# The font file the config names, copied next to the code...
+font=$(grep -o '"font": *"[^"]*"' "$config" | sed 's/.*"\([^"]*\)"$/\1/' || true)
+font_line=""
+if [[ "$font" == /* && -f "$font" ]]; then
+    mkdir -p "$dest/fonts"
+    cp "$font" "$dest/fonts/"
+    font_line="s#$font#$dest/fonts/$(basename "$font")#g;"
+fi
+
+# The live config (uncommitted, the author's), pointing at the copy...
+sed "${font_line} s#$src#$dest#g; s#~/Claude/Nino#~/dotfiles/apps/nino#g" "$config" > "$dest/config/config.json"
+echo "sync-nino: $(git -C "$src" log --oneline -1) → $dest"

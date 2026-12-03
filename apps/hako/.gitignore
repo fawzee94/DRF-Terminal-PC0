@@ -1,0 +1,10 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Dev tooling, not project functionality
+/addons/godot_mcp/
+
+# exported packs (export preset "Linux")
+/build/
+/result

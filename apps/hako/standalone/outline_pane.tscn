@@ -1,0 +1,45 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://standalone/outline_pane.gd" id="1_pane"]
+[ext_resource type="Script" path="res://standalone/animated_tree.gd" id="2_tree"]
+
+[node name="OutlinePane" type="VBoxContainer"]
+script = ExtResource("1_pane")
+
+[node name="Header" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"DimLabel"
+text = "Outline"
+
+[node name="SortButton" type="Button" parent="Header"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Sort A→Z"
+theme_type_variation = &"ToolbarButton"
+toggle_mode = true
+
+[node name="Tree" type="ScrollContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+script = ExtResource("2_tree")
+toggle_on_arrow_only = true
+
+[node name="EmptyLabel" type="Label" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_type_variation = &"DimLabel"
+text = "Nothing to outline"
+autowrap_mode = 3
+
+[node name="Filter" type="LineEdit" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = " Filter"
+clear_button_enabled = true

@@ -1,0 +1,267 @@
+import QtQuick
+import Quickshell
+import "../config"
+import "../lib"
+import "../lib/ScreenSpace.js" as ScreenSpace
+import "../lib/FollowMath.js" as FollowMath
+import "../lib/Cycle.js" as Cycle
+import "Placement.js" as Placement
+
+// Where Nino sits, from three independent switches — target (anchor /
+// free / cursor), screen (fixed / cursor) and contact (avoid / interact).
+// Holds the state those need (the anchor, the free home, the fixed
+// monitor), asks Placement.js where Nino belongs whenever anything
+// changes, and moves the surface there. Owns the cursor service, so
+// nothing polls the compositor unless a switch needs the cursor.
+QtObject {
+    id: root
+
+    // The multi-screen surface showing Nino — moved only via its
+    // moveTo()/glideTo(), and its item read for Nino's size...
+    required property var surface
+
+    // The three switches. Each starts from config; setting one (IPC)
+    // replaces the config link for good, so a reload won't undo it...
+    property string target: ConfigLoader.data.target
+    property string screen: ConfigLoader.data.screen
+    property string contact: ConfigLoader.data.contact
+    // The shown state's settings (anchor, cursorDistance), from Nino's body...
+    readonly property var stateConfig: surface.item.stateConfig
+    // The spot a reanchor drop picked — kept across state switches, cleared
+    // by a reload...
+    property var reanchored: null
+    // The anchor in use: the state's own, or the drop if this state
+    // re-anchors and there has been one...
+    readonly property var anchor: stateConfig.anchor.drop === "reanchor" && reanchored !== null ? reanchored : stateConfig.anchor
+    // Where you left Nino (target free), and the monitor it was on...
+    property var home: null
+    property var homeScreen: null
+    // The monitor Nino lives on while screen is fixed — startupScreen at
+    // first, then wherever Nino is dropped or switched to fixed...
+    property var fixedScreen: Quickshell.screens[0]
+    // Nino has been put in its first spot (launch waits for this)...
+    property bool placed: false
+
+    // Cursor position, polled from the compositor (lore.md L27) — only
+    // while a switch needs it...
+    readonly property bool needsCursor: target === "cursor" || screen === "cursor" || contact === "avoid"
+    property CursorService cursor: CursorService {
+        pollIntervalMs: ConfigLoader.data.cursorPollIntervalMs
+    }
+    // Whether this currently holds the cursor service on (never twice)...
+    property bool holding: false
+    // A reading has arrived since polling (re)started — the service keeps
+    // its last reading while stopped, which may be long out of date...
+    property bool fresh: false
+    // The cursor, or null until a fresh reading is in. Only while polling:
+    // a reading already on its way when polling stops still lands, and
+    // would sit here as "fresh" long after the cursor moved...
+    readonly property var freshCursor: fresh && holding ? cursor.lastReading : null
+    // A summon waiting for its one cursor reading (polling was off)...
+    property bool summonPending: false
+
+    // A switch flipped: switching to free makes here the home, switching to
+    // fixed makes this monitor the fixed one — then go where it says...
+    onTargetChanged: {
+        if (target === "free") makeHome();
+        update("switch");
+    }
+    onScreenChanged: {
+        if (screen === "fixed") fixedScreen = surface.screen;
+        update("switch");
+    }
+    onContactChanged: update("switch")
+    onNeedsCursorChanged: syncPolling()
+    // Changed-handlers don't fire for starting values, so start here...
+    Component.onCompleted: {
+        fixedScreen = screenNamed(ConfigLoader.data.startupScreen);
+        syncPolling();
+        update("start");
+    }
+
+    // Every fresh cursor reading is a chance to move — but only one Nino
+    // asked for: the cursor is shared, and a module using it keeps it
+    // polling when Nino itself doesn't need it...
+    property Connections readings: Connections {
+        target: root.cursor
+        function onLastReadingChanged() {
+            if (!root.holding && !root.summonPending) return;
+            root.fresh = true;
+            if (root.summonPending) root.summonWithReading();
+            root.update("cursor");
+        }
+    }
+
+    // Nino's size changing (a morph, every frame) moves it at once, and so
+    // does a new state (its anchor or distance may differ, same size or not)...
+    property Connections sizeWatch: Connections {
+        target: root.surface.item
+        function onWidthChanged() { root.update("size"); }
+        function onHeightChanged() { root.update("size"); }
+        function onStateConfigChanged() { root.update("size"); }
+    }
+
+    // A config reload drops any re-anchor, back to the states' own...
+    property Connections configWatch: Connections {
+        target: ConfigLoader
+        function onDataChanged() {
+            root.reanchored = null;
+            root.update("reload");
+        }
+    }
+
+    // Ask where Nino belongs and move it there. Never mid-drag (the hand is
+    // moving it). The first placement jumps — waiting for a cursor reading
+    // if a switch needs one. A size change jumps too (a glide would lag
+    // behind a morph and hang off an edge) — unless Nino is gliding over
+    // to another monitor, then that glide is re-aimed...
+    function update(cause) {
+        if (surface.dragging) return;
+        if (!placed && needsCursor && !freshCursor) return;
+        const spot = Placement.spotFor(placementState(), placementWorld(),
+                                       { ScreenSpace: ScreenSpace, FollowMath: FollowMath });
+        if (!placed) {
+            surface.moveTo(spot.x, spot.y);
+            placed = true;
+            return;
+        }
+        // Already there, or already heading there: nothing to do...
+        const heading = surface.destination();
+        if (spot.x === heading.x && spot.y === heading.y) return;
+        if (cause === "size" && (!surface.gliding || spot.screen === surface.screen)) surface.moveTo(spot.x, spot.y);
+        else surface.glideTo(spot.x, spot.y);
+    }
+
+    // A drag just ended (only possible with contact interact). Free: the
+    // drop is the new home. Anchor: snap back, or re-anchor to the nearest
+    // spot on the drop monitor. Dropped on another monitor: that one
+    // becomes the fixed one — except a snapBack, which goes home...
+    function dropped() {
+        const snapBack = target === "anchor" && anchor.drop === "snapBack";
+        if (!snapBack) fixedScreen = surface.screen;
+        if (target === "free") makeHome();
+        if (target === "anchor" && anchor.drop === "reanchor") reanchored = nearestAnchorToNino();
+        update("drop");
+    }
+
+    // Switch target, screen or contact by name, refusing anything config
+    // wouldn't accept...
+    function setTarget(name) {
+        if (allowed("target", name)) target = name;
+    }
+    function setScreen(name) {
+        if (allowed("screen", name)) screen = name;
+    }
+    function setContact(name) {
+        if (allowed("contact", name)) contact = name;
+    }
+
+    // Call Nino under the cursor (see Placement.summoned). Polling off:
+    // ask for one reading and finish when it comes. Never mid-drag...
+    function summon() {
+        if (surface.dragging) return;
+        if (freshCursor) {
+            finishSummon(freshCursor);
+            return;
+        }
+        if (summonPending) return;
+        summonPending = true;
+        cursor.request();
+    }
+
+    // The awaited reading arrived: hand the poller back, then summon...
+    function summonWithReading() {
+        summonPending = false;
+        cursor.release();
+        finishSummon(cursor.lastReading);
+    }
+
+    // Switches first — their change handlers re-home and move Nino — then
+    // the summon's home and monitor, then the glide, which wins...
+    function finishSummon(p) {
+        const monitor = ScreenSpace.screenAt(Quickshell.screens, p.x, p.y);
+        if (!monitor) return;
+        const next = Placement.summoned(placementState(), p, monitor);
+        target = next.target;
+        contact = next.contact;
+        home = next.home;
+        homeScreen = next.homeScreen;
+        fixedScreen = next.fixedScreen;
+        surface.glideTo(p.x, p.y);
+    }
+
+    // Step to the next target in config's targetCycle...
+    function cycleTarget() {
+        const name = Cycle.step(ConfigLoader.data.targetCycle, target, ConfigLoader.schema.fields.target.values, "targetCycle");
+        if (name !== "") setTarget(name);
+    }
+
+    // Flip between the two screens / the two contacts...
+    function toggleScreen() {
+        setScreen(screen === "fixed" ? "cursor" : "fixed");
+    }
+    function toggleContact() {
+        setContact(contact === "avoid" ? "interact" : "avoid");
+    }
+
+    // Is this one of the field's values? Warns with the list if not. The
+    // allowed names live in schema.json, one source of truth...
+    function allowed(field, name) {
+        const values = ConfigLoader.schema.fields[field].values;
+        if (values.indexOf(name) !== -1) return true;
+        console.warn(`[PositionState] "${name}" is not a ${field}: ${values.join(" | ")}`);
+        return false;
+    }
+
+    // Everything Placement needs to know about Nino's settings...
+    function placementState() {
+        return {
+            target: target, screen: screen, contact: contact, anchor: anchor,
+            home: home, homeScreen: homeScreen, fixedScreen: fixedScreen,
+            cursorDistance: stateConfig.cursorDistance
+        };
+    }
+
+    // ...and about the world right now...
+    function placementWorld() {
+        return {
+            cursor: freshCursor,
+            centre: surface.destination(),
+            size: { width: surface.item.width, height: surface.item.height },
+            screens: Quickshell.screens
+        };
+    }
+
+    // Home = where Nino is heading, on the monitor that holds it...
+    function makeHome() {
+        home = surface.destination();
+        homeScreen = ScreenSpace.screenAt(Quickshell.screens, home.x, home.y) || surface.screen;
+    }
+
+    // The anchor spot closest to Nino's current point, on its current
+    // screen, keeping the margin and drop setting...
+    function nearestAnchorToNino() {
+        const spot = ScreenSpace.nearestAnchor(surface.screen,
+            { x: surface.globalX, y: surface.globalY },
+            { width: surface.item.width, height: surface.item.height }, anchor.margin);
+        return { edge: spot.edge, alignment: spot.alignment, margin: anchor.margin, drop: anchor.drop };
+    }
+
+    // Hold the cursor service exactly while needed — never twice...
+    function syncPolling() {
+        if (needsCursor === holding) return;
+        holding = needsCursor;
+        fresh = false;
+        if (needsCursor) cursor.request();
+        else cursor.release();
+    }
+
+    // Find a monitor by name; empty or unknown falls back to the first one...
+    function screenNamed(name) {
+        const match = ScreenSpace.screenNamed(Quickshell.screens, name);
+        if (match) return match;
+        // Empty name is the documented "first screen"; anything else is a typo...
+        if (name !== "") console.warn(`[PositionState] no screen named "${name}", using the first one`);
+        return Quickshell.screens[0];
+    }
+}

@@ -1,0 +1,16 @@
+{
+  # Time and dates. digitalClock: the time as text, filling its box.
+  "views": {
+    "digitalClock": {
+      "file": "DigitalClock.qml",
+      "size": [2, 1]
+    }
+  },
+  # The context card (right-click any view): the module's control panel,
+  # a fixed size in px...
+  "card": { "file": "Card.qml", "width": 120, "height": 197 },
+  "options": {
+    # Qt date format: HH hours, mm minutes, ss seconds, ap am/pm...
+    "format": { "type": "string", "default": "HH:mm" }
+  }
+}

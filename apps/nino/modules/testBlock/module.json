@@ -1,0 +1,17 @@
+{
+  # A coloured, numbered block for testing the grid. Any size can be set
+  # from the entry's "size", so any packing case can be set up from config.
+  # Its ticker service counts seconds while any block is shown — every block
+  # shows the same count (one shared service).
+  "services": { "ticker": "Ticker.qml" },
+  "views": {
+    "block": {
+      "file": "Block.qml",
+      # Clicks on it: left toggles an accent outline, right shows an R...
+      "taps": ["left", "right"],
+      "size": [2, 1],
+      # The shared ticker, and Nino's cursor (to test sharing Nino's own)...
+      "uses": ["ticker", "cursor"]
+    }
+  }
+}

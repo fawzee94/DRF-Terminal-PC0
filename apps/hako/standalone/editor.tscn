@@ -1,0 +1,58 @@
+[gd_scene format=3 uid="uid://cp87e0flqu7y0"]
+
+[ext_resource type="Script" uid="uid://n03x4bja0c5r" path="res://standalone/editor.gd" id="1"]
+[ext_resource type="PackedScene" uid="uid://b8wqvn5veve7n" path="res://standalone/sidebar.tscn" id="2"]
+[ext_resource type="Script" uid="uid://bswe5if6px0tf" path="res://standalone/edge_fade.gd" id="3"]
+[ext_resource type="Script" path="res://standalone/split_memory.gd" id="4"]
+
+[node name="StandaloneEditor" type="Control" unique_id=1050314328]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Background" type="Panel" parent="." unique_id=1002546181]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Layout" type="HSplitContainer" parent="." unique_id=23634294]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 12
+script = ExtResource("4")
+
+[node name="SidebarMargin" type="MarginContainer" parent="Layout" unique_id=1467654432]
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="Sidebar" parent="Layout/SidebarMargin" unique_id=1792839064 instance=ExtResource("2")]
+layout_mode = 2
+
+[node name="EditorMargin" type="MarginContainer" parent="Layout" unique_id=710466591]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="EditorArea" type="MarginContainer" parent="Layout/EditorMargin" unique_id=1420099698]
+layout_mode = 2
+
+[node name="EdgeFade" type="Control" parent="Layout/EditorMargin" unique_id=491180595]
+layout_mode = 2
+mouse_filter = 2
+script = ExtResource("3")

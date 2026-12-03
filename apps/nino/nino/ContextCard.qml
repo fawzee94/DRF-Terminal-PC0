@@ -1,0 +1,173 @@
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import "../lib"
+
+// One open context card: its own surface (window, drag, screen crossing,
+// set up like Nino's), its body, where it sits, and its cues. Spawned
+// parked beside Nino (or centred on the cursor's monitor); ▼ closes it,
+// ● switches park / follow. A keyboard card also takes the keyboard (on
+// open, and on a click — other windows take it back by click), closes on
+// Esc too, and is always reachable, whatever Nino's contact.
+Scope {
+    id: root
+
+    // Its key in the open cards (the module, or "module/kind/id"), the
+    // module, its card view's file, and the card's size (px) — from the
+    // module's module.json "card" (or "cards")...
+    required property string key
+    required property string module
+    required property string file
+    required property real cardWidth
+    required property real cardHeight
+    // Takes the keyboard (see above), and where it spawns: "beside" Nino or "centre"...
+    required property bool keyboard
+    required property string spot
+    // Opened from another box (the deck view's card): its centre (global
+    // px), size and screen name — and who opened it ("" = Nino)...
+    required property real fromX
+    required property real fromY
+    required property real fromWidth
+    required property real fromHeight
+    required property string fromScreen
+    required property string owner
+    // Nino's surface and placement (the spawn spot, the shared cursor
+    // reader, contact), and the theme views get — all handed in...
+    required property var ninoSurface
+    required property var ninoPosition
+    required property var theme
+    // The card's uses and its module's services (JSON text, from the
+    // ListModel), and the module services that hold them...
+    required property string usesJson
+    required property string servicesJson
+    required property var moduleServices
+    // What the module handed this card's view when it opened it (JSON
+    // text; "null" for a module's own card)...
+    required property string argsJson
+    // The module's own buttons for this card ([{ name, glyph }], JSON text)...
+    required property string buttonsJson
+    // Draw ● ▼ (popups don't). A corner card's place ({ corner, margin },
+    // JSON text; "null" = none), its stack (module/kind) and screen name —
+    // whoever holds the cards puts it in place (stackAt)...
+    required property bool frameButtons
+    required property string placeJson
+    required property string stackKey
+    required property string placeScreen
+    // The close animation is playing (it can't be stopped or re-opened)...
+    readonly property bool closing: cues.closing
+
+    // The close animation has finished — whoever holds the cards drops it...
+    signal closed()
+    // The view asked for another of its module's cards, to open beside
+    // this one (`from`: this card's box, as the deck view hands it)...
+    signal openCardRequested(string kind, string id, var args, var from)
+
+    // Spawned parked, beside where Nino is heading, or centred on the
+    // cursor's monitor once a reading is in...
+    Component.onCompleted: {
+        if (placeJson !== "null") return;
+        if (spot === "centre") {
+            placement.spawnCentred();
+            return;
+        }
+        if (owner !== "") {
+            placement.spawnBeside({ x: fromX, y: fromY }, { width: fromWidth, height: fromHeight }, screenNamed(fromScreen));
+            return;
+        }
+        const nino = ninoSurface.item;
+        placement.spawnBeside(ninoSurface.destination(), { width: nino.width, height: nino.height }, ninoSurface.screen);
+    }
+
+    // The card's windows, set up like Nino's (same glide, edge hold, drag)...
+    MultiScreenSurface {
+        id: surface
+        namespace: "nino-card"
+        layer: WlrLayer.Overlay
+        item: CardBody {
+            module: root.module
+            file: root.file
+            theme: root.theme
+            user: ({ module: root.module, uses: JSON.parse(root.usesJson), services: JSON.parse(root.servicesJson) })
+            moduleServices: root.moduleServices
+            width: root.cardWidth
+            height: root.cardHeight
+            following: placement.target === "cursor"
+            keyboard: root.keyboard
+            // Closing: no more clicks or keys (a double Enter launches once)...
+            enabled: !root.closing
+            args: JSON.parse(root.argsJson)
+            ownButtons: JSON.parse(root.buttonsJson)
+            frameButtons: root.frameButtons
+            onCloseRequested: root.close()
+            onOpenCardRequested: (kind, id, args) => root.openCardRequested(kind, id, args, root.box())
+        }
+        chaseStep: root.ninoSurface.chaseStep
+        chaseSettings: root.ninoSurface.chaseSettings
+        // Avoid: clicks pass through the card, as they do through Nino...
+        clickThrough: placement.contact === "avoid"
+        // ...and the keyboard goes back as soon as it starts closing...
+        keyboard: root.keyboard && !root.closing
+        edgeHold: root.ninoSurface.edgeHold
+        dragPopDistance: root.ninoSurface.dragPopDistance
+        pointerPopDistance: root.ninoSurface.pointerPopDistance
+        // Only a following card is pushed across edges by the cursor...
+        pointer: placement.screen === "cursor" ? placement.freshCursor : null
+        dragThreshold: root.ninoSurface.dragThreshold
+        onDragEnded: placement.dropped()
+        onClicked: (button, x, y) => root.clickedAt(button, x, y)
+    }
+
+    // Parked or following; contact is Nino's...
+    CardPlacement {
+        id: placement
+        surface: surface
+        cursor: root.ninoPosition.cursor
+        // A keyboard card is always reachable: a click is how it gets the
+        // keyboard back — so is one opened from the deck view (avoid would
+        // let clicks fall through and close the view)...
+        contact: root.keyboard || root.owner !== "" ? "interact" : root.ninoPosition.contact
+    }
+
+    // Launch, close, drag hold, squish — the same cues as Nino...
+    Cues {
+        id: cues
+        body: surface.item
+        placement: placement
+        surface: surface
+        onClosed: root.closed()
+    }
+
+    // A corner card's spot in its stack (centre, global px) on `monitor`:
+    // the first time it's put there, then it glides to each new spot...
+    function stackAt(spot, monitor) {
+        placement.stackAt(spot, monitor);
+    }
+
+    // Play the close animation, then signal closed (only once)...
+    function close() {
+        if (!closing) cues.close();
+    }
+
+    // A left click on a button does its job — a module's own button goes
+    // to its view; any other click goes to the view as a tap (the card
+    // owns every press, so a drag works from anywhere on it)...
+    function clickedAt(button, x, y) {
+        const name = button === "left" ? surface.item.buttonAt(x, y) : "";
+        if (name === "close") close();
+        else if (name === "follow") placement.toggleFollow();
+        else if (name !== "") surface.item.press(name);
+        else surface.item.tapAt(button, x, y);
+    }
+
+    // This card's box: centre (global px), size, screen name, and itself
+    // as the owner...
+    function box() {
+        return { x: surface.globalX, y: surface.globalY, width: cardWidth, height: cardHeight,
+            screen: surface.screen.name, owner: key };
+    }
+
+    // The screen with this name, else the first...
+    function screenNamed(name) {
+        return Quickshell.screens.find(s => s.name === name) || Quickshell.screens[0];
+    }
+}

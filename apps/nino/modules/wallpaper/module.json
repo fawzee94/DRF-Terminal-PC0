@@ -1,0 +1,35 @@
+{
+  # Wallpapers drawn by Nino: one background window per screen, each
+  # cycling through its own folder (still images only; no GIFs or videos) on a timer with
+  # a crossfade — or, with sync on, one folder shown on every screen.
+  # List it in the config's "desktop" list to run it whatever the state.
+  # The options only seed the first run: live settings (folder, timer,
+  # order, fit, sync, pause, current file) are kept in Quickshell's state
+  # folder, wallpaper.json, and come back after a restart.
+  # every: "30s", "15m", "2h"; "0" or "off" = never change on its own.
+  # glyph: a 1×1 icon, dimmed while paused. Left: next wallpaper on Nino's
+  # screen (every screen while synced), double left: a random one, middle:
+  # pause / resume. Right opens the card: screen tabs, the current
+  # wallpaper, previous / next, and a row per setting (click to change;
+  # the folder row opens a folder picker, the wheel steps "every").
+  "services": { "wallpaper": "Service.qml" },
+  "views": {
+    "glyph": {
+      "file": "Glyph.qml",
+      "taps": ["left", "doubleLeft", "middle"],
+      "size": [1, 1],
+      "uses": ["wallpaper", "screen"]
+    }
+  },
+  "card": { "file": "Card.qml", "width": 160, "height": 240, "uses": ["wallpaper", "screen"] },
+  "options": {
+    "folder": { "type": "string", "default": "" },
+    "every": { "type": "string", "default": "15m" },
+    "order": { "type": "choice", "values": ["ordered", "random"], "default": "ordered" },
+    "fit": { "type": "choice", "values": ["crop", "fit", "stretch"], "default": "crop" },
+    "sync": { "type": "bool", "default": false },
+    "fadeMs": { "type": "number", "default": 800, "min": 0 },
+    # The glyph view's symbol. Default: Nerd Font wallpaper icon.
+    "glyph": { "type": "string", "default": "󰸉" }
+  }
+}
