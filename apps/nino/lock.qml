@@ -16,6 +16,11 @@ import "nino/Lock.js" as Lock
 ShellRoot {
     id: root
 
+    // Never reload while locked: a reload starts every property over
+    // (grace back on, the lock see-through again) — a file written in this
+    // folder (sync-nino, git pull) must not touch a running lock...
+    settings.watchFiles: false
+
     // What Nino handed over in the environment...
     readonly property var setup: Lock.parseEnv({
         NINO_LOCK_SCREEN: Quickshell.env("NINO_LOCK_SCREEN"),
@@ -29,11 +34,15 @@ ShellRoot {
     readonly property string cardScreen: Lock.cardScreen(Quickshell.screens.map(s => s.name), setup.screen)
     readonly property int fadeMs: setup.fade ? ConfigLoader.data.animations.lock.durationMs : 0
     // How much of the lock shows (0 = see-through, 1 = all), on every screen...
-    property real shown: 0
+    // Fading in starts see-through; the sleep path shows all at once...
+    property real shown: setup.fade ? 0 : 1
     // True from the first unlock request: input stops counting...
     property bool leaving: false
     // In the grace time any key or pointer move unlocks, no password...
     property bool inGrace: setup.graceMs > 0
+    // A sleep is waiting for this lock to be fully up (from the start on
+    // the sleep path, or told over IPC by Nino's sleep hook)...
+    property bool sleepComing: !setup.fade
     // Bumped on every wrong password (the card flashes), and the last
     // check's problem ("" = none)...
     property int wrongCount: 0
@@ -51,7 +60,7 @@ ShellRoot {
         locked: true
         // Mango confirms the lock: tell the Nino that started it (this
         // folder), so a waiting sleep can go...
-        onSecureStateChanged: if (secure) Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "idle", "lockUp"])
+        onSecureStateChanged: if (secure && root.sleepComing) root.reportUp()
 
         WlSessionLockSurface {
             id: surface
@@ -140,6 +149,45 @@ ShellRoot {
     }
 
     ShellExit { id: shellExit }
+
+    // Never locked within 5 s (the compositor refused, another locker
+    // holds the session): end, so the lock file is free for the next try...
+    Timer {
+        interval: 5000
+        running: true
+        onTriggered: if (!sessionLock.secure) {
+            console.warn("[lock] the session never locked — exiting");
+            shellExit.exit();
+        }
+    }
+
+    // Monitors re-added (around a suspend) come back awake: the names the
+    // lock slept no longer mean asleep — toggling them would darken them...
+    Connections {
+        target: Quickshell
+        function onScreensChanged() { root.sleptScreens = []; }
+    }
+
+    // `qs -p lock.qml ipc call lock prepareForSleep` (Nino's sleep hook,
+    // when this lock was already up): no grace, fully shown, then tell
+    // Nino the sleep may go...
+    IpcHandler {
+        target: "lock"
+        function prepareForSleep(): void {
+            root.sleepComing = true;
+            root.inGrace = false;
+            if (!root.leaving) {
+                fadeIn.stop();
+                root.shown = 1;
+            }
+            if (sessionLock.secure) root.reportUp();
+        }
+    }
+
+    // Tell the Nino that started this lock (this folder) it's fully up...
+    function reportUp() {
+        Quickshell.execDetached(["qs", "-p", Quickshell.shellPath(""), "ipc", "call", "idle", "lockUp"]);
+    }
 
     // Caps Lock: Qt can't tell, the keyboard LEDs in sysfs can (any
     // keyboard lit counts). Read after each key...

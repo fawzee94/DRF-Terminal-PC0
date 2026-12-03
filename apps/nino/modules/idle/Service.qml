@@ -66,7 +66,9 @@ Item {
     // the file for the next Nino...
     Process {
         running: true
-        command: ["flock", root.runtimeDir + "/nino-idle.lock", "sh", "-c",
+        // -o: the lock stays with flock itself, so stopping this Process
+        // (a reload) frees it even though the shell loop lives on...
+        command: ["flock", "-o", root.runtimeDir + "/nino-idle.lock", "sh", "-c",
             "echo held; while kill -0 " + Quickshell.processId + " 2>/dev/null; do sleep 2; done"]
         stdout: SplitParser {
             onRead: line => { if (line === "held") root.inCharge = true; }
@@ -77,7 +79,12 @@ Item {
     SleepHook {
         id: sleepHook
         active: root.inCharge
-        onSleeping: root.lock(false, 0)
+        // Start a lock at once — or, one already up (flock -n: no second),
+        // tell it to drop grace and show fully before the sleep goes...
+        onSleeping: {
+            root.lock(false, 0);
+            Quickshell.execDetached(["qs", "-p", Quickshell.shellPath("lock.qml"), "ipc", "call", "lock", "prepareForSleep"]);
+        }
     }
 
     // `qs ipc call idle lock` / `toggleAwake` (keybinds). lockUp: lock.qml
