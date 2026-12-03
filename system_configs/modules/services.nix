@@ -39,4 +39,6 @@
   };
   security.pam.services.ly.enableGnomeKeyring = true;
   security.pam.services.swaylock.enableGnomeKeyring = true;
+  # Nino's lock screen (lock.qml, PamContext config "nino-lock")...
+  security.pam.services.nino-lock.enableGnomeKeyring = true;
 }
