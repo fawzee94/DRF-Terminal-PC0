@@ -40,6 +40,9 @@ Scope {
     function setFit(name, fit) { change(name, { fit: fit }); }
     function setSync(on, fromName) { update(Wallpaper.setSync(state, on, fromName)); }
     function togglePause() { update(Object.assign({}, state, { paused: !state.paused })); }
+    // The file a screen shows now ("" none, or folders not read yet) —
+    // for other modules (the lock screen)...
+    function fileFor(name) { return state !== null && checked ? Wallpaper.shownFor(state, name).file : ""; }
 
     // One step for a screen (all of them while synced). Its folder still
     // loading → nothing yet...

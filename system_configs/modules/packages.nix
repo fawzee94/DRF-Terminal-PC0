@@ -51,9 +51,6 @@
     # Clipboard
     wl-clipboard
     cliphist
-    # Screen lock
-    swayidle
-    swaylock-effects
     # Audio tray applet
     pasystray
     # Settings/Themes

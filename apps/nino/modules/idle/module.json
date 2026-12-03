@@ -1,0 +1,35 @@
+{
+  # Idle and lock, in place of swayidle + swaylock. List it in the
+  # config's "desktop" so it runs whatever the state. Only one running
+  # Nino is in charge (the first to start; the daily copy at login): the
+  # other's icon is dimmed and its calls do nothing.
+  # After lockAfter s idle: the lock (lock.qml) fades in over the
+  # wallpaper; for lockGrace s a key or a mouse move takes it back off.
+  # After suspendAfter s idle: suspend. 0 = off. Apps that block idle
+  # (video, games) still do.
+  # icon: a lock; left click toggles "awake" (an open lock, accent): no
+  # lock, no suspend on idle.
+  # A restart always starts with awake off.
+  # IPC: qs ipc call idle lock / toggleAwake.
+  "services": {
+    "idle": { "file": "Service.qml", "uses": ["wallpaper/wallpaper", "screen"] }
+  },
+  "views": {
+    "icon": {
+      "file": "Icon.qml",
+      "size": [1, 1],
+      "taps": ["left"],
+      "uses": ["idle"]
+    }
+  },
+  "options": {
+    "lockAfter": { "type": "number", "default": 300, "min": 0 },
+    "suspendAfter": { "type": "number", "default": 420, "min": 0 },
+    # Screens off this long after locking (seconds, 0 = never).
+    "screensOffAfter": { "type": "number", "default": 30, "min": 0 },
+    "lockGrace": { "type": "number", "default": 2, "min": 0 },
+    # The icon's glyphs. Defaults: Nerd Font lock / open lock.
+    "glyph": { "type": "string", "default": "󰌾" },
+    "awakeGlyph": { "type": "string", "default": "󰌿" }
+  }
+}

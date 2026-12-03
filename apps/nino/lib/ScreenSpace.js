@@ -70,6 +70,15 @@ function screenNamed(screens, name) {
     return null;
 }
 
+// A remembered screen after the screens changed (a monitor unplugged, or
+// all of them dropped and re-added around a suspend): itself while still
+// listed, else the screen now carrying its name, else the first, else
+// null. `name` is remembered separately — a gone screen reads as null...
+function stillThere(screens, current, name) {
+    if (current && screens.indexOf(current) !== -1) return current;
+    return screenNamed(screens, name) || (screens.length > 0 ? screens[0] : null);
+}
+
 // How far a point is outside a screen, and past which side. Past two
 // sides at once (a corner): the bigger overshoot wins. Inside: side ""...
 function pushPast(screen, point) {
@@ -170,7 +179,7 @@ function contains(s, x, y) {
 
 // Guarded the way lore.md L39 asks: `module` does not exist in QML...
 if (typeof module !== "undefined") {
-    module.exports = { nearestAnchor, anchorPoint, screenAt, screenNamed, pushPast, holdAtEdges, entrySpot, popSpot };
+    module.exports = { nearestAnchor, anchorPoint, screenAt, screenNamed, stillThere, pushPast, holdAtEdges, entrySpot, popSpot };
 }
 
 // Throw-on-mismatch check (lore.md L38: console.assert is silent)...
@@ -250,6 +259,13 @@ function runSelfCheck() {
     // A's bottom has nothing under it; C is only diagonally across...
     assertEqual(popSpot(A, C, "bottom", { x: 900, y: 950 }, { x: 1300, y: 920 }, size, screens),
         { x: 1300, y: 950 }, "pop: corner, wanted spot fitted on C");
+    // A remembered screen after the screens changed: kept while listed;
+    // gone (null, or an old object) → the new one with its name, else the
+    // first, else null (no screens at all)...
+    const P = { name: "P" }, Q = { name: "Q" }, newP = { name: "P" };
+    assertEqual([stillThere([P, Q], P, "P"), stillThere([newP, Q], null, "P"), stillThere([newP, Q], P, "P"),
+        stillThere([Q], null, "P"), stillThere([], null, "P")].map(x => x === null ? null : x === newP ? "newP" : x.name),
+        ["P", "newP", "newP", "Q", null], "still there");
     console.log("ScreenSpace self-check passed");
 }
 

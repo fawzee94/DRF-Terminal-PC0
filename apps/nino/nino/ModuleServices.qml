@@ -99,10 +99,30 @@ Item {
         given = Object.assign({}, given, { [info.key]: JSON.stringify(options) });
         const service = component.createObject(root, { options: options });
         now[info.key] = service;
+        handServices(info, service);
         // A service may declare `signal openCard(kind, id, args, place)`:
         // passed up with its module's name (the connection dies with the service)...
         if (service && service.openCard && service.openCard.connect)
             service.openCard.connect((kind, id, args, place) => root.cardRequested(info.module, kind, id, args, place));
+    }
+
+    // A service whose module.json entry lists "uses" (another module's
+    // service, or Nino's screen) gets them as `services`, kept live as
+    // services start and stop. Borrowed only: they aren't counted.
+    // ponytail: a reserved service a service uses isn't requested (the
+    // cursor wouldn't poll); count service users if one ever needs it.
+    // ponytail: uses come from a view or desktop user of the module, not
+    // from cards (they don't carry serviceUses)...
+    function handServices(info, service) {
+        const uses = Services.serviceUsesFor(info.key, owners);
+        if (!service || uses.length === 0 || !("services" in service)) return;
+        const user = { module: info.module, uses: uses, services: {} };
+        // Nino's own are always there for a service (as "nino/<name>"),
+        // whether or not a view is using them right now...
+        const ownKeys = {};
+        for (const name of reserved) ownKeys["nino/" + name] = own[name];
+        // Qt.binding: re-read whenever `running` is replaced...
+        service.services = Qt.binding(() => Services.servicesFor(user, Object.assign({}, ownKeys, root.running), root.reserved));
     }
 
     // Stop one service in `now`: Nino's is released, a module's destroyed...

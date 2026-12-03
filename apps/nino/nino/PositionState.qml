@@ -39,6 +39,11 @@ QtObject {
     // The monitor Nino lives on while screen is fixed — startupScreen at
     // first, then wherever Nino is dropped or switched to fixed...
     property var fixedScreen: Quickshell.screens[0]
+    // Their names, kept: a monitor gone (unplugged, or all of them around a
+    // suspend) reads as null; the name finds it again when it's back...
+    // (plain values, set only from live screens: a binding would blank them)...
+    property string fixedScreenName: ""
+    property string homeScreenName: ""
     // Nino has been put in its first spot (launch waits for this)...
     property bool placed: false
 
@@ -72,6 +77,21 @@ QtObject {
     }
     onContactChanged: update("switch")
     onNeedsCursorChanged: syncPolling()
+    onFixedScreenChanged: if (fixedScreen) fixedScreenName = fixedScreen.name
+    onHomeScreenChanged: if (homeScreen) homeScreenName = homeScreen.name
+    // Monitors removed or added: gone screens are swapped for the ones with
+    // their names (else the first), then the spot is worked out again.
+    // Nothing while no monitor exists at all (mid-suspend)...
+    property Connections screensWatch: Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            if (Quickshell.screens.length === 0) return;
+            root.fixedScreen = ScreenSpace.stillThere(Quickshell.screens, root.fixedScreen, root.fixedScreenName);
+            if (root.homeScreen !== null || root.homeScreenName !== "")
+                root.homeScreen = ScreenSpace.stillThere(Quickshell.screens, root.homeScreen, root.homeScreenName);
+            root.update("screens");
+        }
+    }
     // Changed-handlers don't fire for starting values, so start here...
     Component.onCompleted: {
         fixedScreen = screenNamed(ConfigLoader.data.startupScreen);

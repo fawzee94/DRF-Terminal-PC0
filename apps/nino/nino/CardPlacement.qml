@@ -27,6 +27,11 @@ QtObject {
     property var home: null
     property var homeScreen: null
     property var fixedScreen: Quickshell.screens[0]
+    // Their names, kept: a monitor gone (unplugged, or all of them around a
+    // suspend) reads as null; the name finds it again when it's back...
+    // (plain values, set only from live screens: a binding would blank them)...
+    property string fixedScreenName: ""
+    property string homeScreenName: ""
     // The card has been put in its first spot (its launch waits for this)...
     property bool placed: false
     // Whether this card currently holds the cursor reader (never twice)...
@@ -44,7 +49,25 @@ QtObject {
     onTargetChanged: update("switch")
     onContactChanged: update("switch")
     onNeedsCursorChanged: syncPolling()
-    Component.onCompleted: syncPolling()
+    onFixedScreenChanged: if (fixedScreen) fixedScreenName = fixedScreen.name
+    onHomeScreenChanged: if (homeScreen) homeScreenName = homeScreen.name
+    // Monitors removed or added: gone screens are swapped for the ones with
+    // their names (else the first), then the spot is worked out again.
+    // Nothing while no monitor exists at all (mid-suspend)...
+    property Connections screensWatch: Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            if (Quickshell.screens.length === 0) return;
+            root.fixedScreen = ScreenSpace.stillThere(Quickshell.screens, root.fixedScreen, root.fixedScreenName);
+            if (root.homeScreen !== null || root.homeScreenName !== "")
+                root.homeScreen = ScreenSpace.stillThere(Quickshell.screens, root.homeScreen, root.homeScreenName);
+            root.update("screens");
+        }
+    }
+    Component.onCompleted: {
+        if (fixedScreen) fixedScreenName = fixedScreen.name;
+        syncPolling();
+    }
     // A closed card hands the reader back, or Nino's count stays too high...
     Component.onDestruction: {
         if (holding) cursor.release();

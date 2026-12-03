@@ -21,24 +21,10 @@
     package = espanso-wayland;
   };
   # ---- Per-session daemons --------------------------------------------------
-  # swayidle (idle/lock handling) is shared. The wallpaper is Nino's job
-  # (Quickshell), started from assets/scripts/startup.
-  # xwayland-satellite was only in the laptop config; since niri is
-  # currently laptop-only too (see hosts/laptop.nix), that service moved
-  # there with it rather than being forced onto the desktop.
-  systemd.user.services = {
-    swayidle = {
-      path = with pkgs; [ swaylock-effects niri ];
-      description = "Idle Service";
-      wantedBy = [ "graphical-session.target" ];
-      serviceConfig = {
-        ExecStart = "${pkgs.swayidle}/bin/swayidle -w timeout 420 'systemctl suspend' timeout 300 'swaylock -f' before-sleep 'swaylock -f'";
-        Restart = "on-failure";
-      };
-    };
-  };
+  # Idle, lock and the wallpaper are Nino's job (Quickshell), started from
+  # assets/scripts/startup. xwayland-satellite was only in the laptop
+  # config; it moved to hosts/LT0.nix with niri.
   security.pam.services.ly.enableGnomeKeyring = true;
-  security.pam.services.swaylock.enableGnomeKeyring = true;
   # Nino's lock screen (lock.qml, PamContext config "nino-lock")...
   security.pam.services.nino-lock.enableGnomeKeyring = true;
 }

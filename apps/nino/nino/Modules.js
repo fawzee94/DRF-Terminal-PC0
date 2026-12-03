@@ -46,6 +46,7 @@ function resolveEntry(raw, index, manifest, entrySchema, ConfigTools) {
         // The services this view asks for, and the module's own (name → file)...
         uses: usesOf(view.uses, path),
         services: servicesOf(manifest, own.module),
+        serviceUses: serviceUsesOf(manifest, own.module),
         // An item view's source file (Items.js), "" for a plain view...
         items: itemsOf(view.items, path)
     };
@@ -73,6 +74,7 @@ function resolveDesktop(raw, index, manifest, entrySchema, ConfigTools) {
         options: ConfigTools.validate(optionSchema, withoutKeys(raw, Object.keys(entrySchema.fields)), path, noLoadFile),
         uses: Object.keys(services),
         services: services,
+        serviceUses: serviceUsesOf(manifest, own.module),
         desktop: true
     };
 }
@@ -115,11 +117,33 @@ function servicesOf(manifest, name) {
     if (declared === null || typeof declared !== "object" || Array.isArray(declared)) return {};
     const result = {};
     for (const service of Object.keys(declared)) {
-        const file = declared[service];
-        if (typeof file === "string" && file !== "") result[service] = file;
+        const file = serviceFile(declared[service]);
+        if (file !== "") result[service] = file;
         else console.warn(`[Modules] ${name}: service "${service}" needs a file, ignored`);
     }
     return result;
+}
+
+// Each service's own "uses" (the { file, uses } form), for services that
+// list any — e.g. idle's "wallpaper/wallpaper"...
+function serviceUsesOf(manifest, name) {
+    const declared = manifest.services;
+    if (declared === null || typeof declared !== "object" || Array.isArray(declared)) return {};
+    const result = {};
+    for (const service of Object.keys(declared)) {
+        const value = declared[service];
+        if (value === null || typeof value !== "object" || value.uses === undefined) continue;
+        const uses = usesOf(value.uses, `${name} service ${service}`);
+        if (uses.length > 0) result[service] = uses;
+    }
+    return result;
+}
+
+// A service's file: "File.qml" or { "file": "File.qml", ... }; "" if neither...
+function serviceFile(value) {
+    if (typeof value === "string") return value;
+    if (value !== null && typeof value === "object" && typeof value.file === "string") return value.file;
+    return "";
 }
 
 // A view's or card's "uses": the service names it lists. Anything that
@@ -326,7 +350,7 @@ function noLoadFile() {
 
 // Guarded the way lore.md L39 asks: `module` doesn't exist in QML's JS engine...
 if (typeof module !== "undefined") {
-    module.exports = { resolveEntry, resolveDesktop, resolveAny, resolveSeparator, cardOf, extraCardOf, servicesOf, usesOf, listedIn, missingContract, contract };
+    module.exports = { resolveEntry, resolveDesktop, resolveAny, resolveSeparator, cardOf, extraCardOf, servicesOf, serviceUsesOf, usesOf, listedIn, missingContract, contract };
 }
 
 // Throw-on-mismatch check — console.assert never fails a run (lore.md L38)...
@@ -364,7 +388,7 @@ function runSelfCheck() {
     assertEqual(resolve({ module: "timekeeping", view: "digitalClock" }, 0, timekeeping), {
         index: 1, module: "timekeeping", view: "digitalClock", file: "DigitalClock.qml",
         cells: [2, 1], fullRow: false, options: { format: "HH:mm" }, taps: [], card: null,
-        uses: [], services: {}, items: ""
+        uses: [], services: {}, serviceUses: {}, items: ""
     }, "defaults");
 
     // An item view keeps its source file; one that could leave the module is dropped...
@@ -477,6 +501,12 @@ function runSelfCheck() {
         { v: "V.qml" }, "services"));
     if (warnings.length !== 2 || warnings[0].indexOf("m: service \"bad\"") === -1) throw new Error("bad services: one warning each");
     assertEqual([servicesOf({}, "m"), servicesOf({ services: "x" }, "m")], [{}, {}], "no services");
+    // A service may be { file, uses }: servicesOf keeps its file,
+    // serviceUsesOf its uses (string form: none)...
+    const both = { services: { a: "A.qml", b: { file: "B.qml", uses: ["w/w"] } } };
+    assertEqual([servicesOf(both, "m"), serviceUsesOf(both, "m")], [{ a: "A.qml", b: "B.qml" }, { b: ["w/w"] }], "object form");
+    warnings = captureWarnings(() => assertEqual(servicesOf({ services: { c: { uses: [] } } }, "m"), {}, "object without file"));
+    if (warnings.length !== 1) throw new Error("object without file: one warning");
     // Uses: a list of names; anything else dropped with one warning...
     warnings = captureWarnings(() => assertEqual(usesOf(["v", 2], "p"), ["v"], "uses"));
     if (warnings.length !== 1 || warnings[0].indexOf("p:") === -1) throw new Error("bad uses: one warning naming p");
@@ -514,7 +544,7 @@ function runSelfCheck() {
     const deskRaw = { module: "wallpaper", every: "5m" };
     const deskCopy = JSON.stringify(deskRaw);
     assertEqual(desk(deskRaw, 0, wallpaper), { index: 1, module: "wallpaper", options: { every: "5m" },
-        uses: ["wallpaper"], services: { wallpaper: "Service.qml" }, desktop: true }, "desktop entry");
+        uses: ["wallpaper"], services: { wallpaper: "Service.qml" }, serviceUses: {}, desktop: true }, "desktop entry");
     assertEqual(JSON.stringify(deskRaw), deskCopy, "desktop raw untouched");
     assertEqual(desk({ module: "wallpaper" }, 0, wallpaper).options, { every: "15m" }, "desktop option default");
     // Missing module, no services, no module name: null, one warning naming desktop[i]...

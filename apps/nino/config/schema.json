@@ -261,6 +261,13 @@
             "durationMs": { "type": "number", "default": 200, "min": 0 },
             "curve": { "type": "choice", "values": ["linear", "inQuad", "outQuad", "inOutQuad", "inCubic", "outCubic", "inOutCubic", "inQuart", "outQuart", "inOutQuart", "inQuint", "outQuint", "inOutQuint", "inSine", "outSine", "inOutSine", "inExpo", "outExpo", "inOutExpo", "inCirc", "outCirc", "inOutCirc", "inBack", "outBack", "inOutBack", "inElastic", "outElastic", "inOutElastic", "inBounce", "outBounce", "inOutBounce"], "default": "inBack" }
           }
+        },
+        # The lock screen's fade in and out (lock.qml); skipped before sleep.
+        "lock": {
+          "type": "object",
+          "fields": {
+            "durationMs": { "type": "number", "default": 400, "min": 0 }
+          }
         }
       }
     },

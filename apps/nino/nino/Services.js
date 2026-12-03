@@ -3,7 +3,8 @@
 //
 // A user is a shown view, an open card or a desktop entry: { module, uses,
 // services } (`uses` the names it asks for, `services` its module's
-// name → file), maybe `options` and `desktop: true`.
+// name → file), maybe `options`, `desktop: true` and `serviceUses` (each
+// of its module's services → the names that service itself uses).
 // A service's key is "<module>/<name>", or "nino/<name>" for one of
 // Nino's own (the `reserved` names, e.g. ["cursor"]).
 
@@ -13,7 +14,9 @@ function counts(owners, reserved) {
     const total = {};
     for (const owner of Object.keys(owners))
         for (const user of owners[owner])
-            for (const k of keysOf(user, reserved).keys) total[k.key] = (total[k.key] || 0) + 1;
+            for (const k of keysOf(user, reserved).keys)
+                // Another module's service is only borrowed: its own users start it...
+                if (!k.cross) total[k.key] = (total[k.key] || 0) + 1;
     return total;
 }
 
@@ -45,13 +48,29 @@ function optionsFor(key, owners, reserved) {
     return chosen ? chosen.options : {};
 }
 
+// What a module service itself uses (its module.json "uses"), read from
+// any user of its module — they all carry the same manifest...
+function serviceUsesFor(key, owners) {
+    const slash = key.indexOf("/");
+    const module = key.slice(0, slash);
+    const name = key.slice(slash + 1);
+    for (const owner of Object.keys(owners))
+        for (const user of owners[owner])
+            if (user.module === module && user.serviceUses && user.serviceUses[name]) return user.serviceUses[name];
+    return [];
+}
+
 // The services a user asks for, as keys, and warnings for names that are
-// neither the module's nor Nino's, or module services named like Nino's...
+// neither the module's nor Nino's, or module services named like Nino's.
+// "<module>/<service>" names another module's service (cross: true)...
 function keysOf(user, reserved) {
     const keys = [];
     const warnings = [];
     for (const name of user.uses) {
-        if (reserved.indexOf(name) !== -1) {
+        if (name.indexOf("/") > 0) {
+            // "<module>/<service>": another module's service, by its key...
+            keys.push({ key: name, name: name, module: name.slice(0, name.indexOf("/")), file: "", cross: true });
+        } else if (reserved.indexOf(name) !== -1) {
             if (user.services.hasOwnProperty(name))
                 warnings.push(`${user.module}: "${name}" is Nino's, the module's own is ignored`);
             keys.push({ key: "nino/" + name, name: name, module: "nino", file: "" });
@@ -102,6 +121,20 @@ function runSelfCheck() {
     assertEqual(optionsFor("w/s", {}, []), {}, "no users → {}");
     // A desktop user counts like any user...
     assertEqual(counts({ host: [viewUser], desk: [deskUser] }, []), { "w/s": 2 }, "desktop user counted");
+    // Another module's service ("<module>/<service>"): a key of its own,
+    // never counted (only its own users start it), handed when running...
+    const idle = { module: "idle", uses: ["wallpaper/wallpaper"], services: {} };
+    assertEqual(keysOf(idle, ["cursor"]), { keys: [{ key: "wallpaper/wallpaper", name: "wallpaper/wallpaper", module: "wallpaper", file: "", cross: true }], warnings: [] },
+        "a cross-module key");
+    assertEqual(counts({ desk: [idle] }, ["cursor"]), {}, "a cross-module use isn't counted");
+    assertEqual(servicesFor(idle, { "wallpaper/wallpaper": "WP" }, []), { "wallpaper/wallpaper": "WP" }, "cross handed when running");
+    assertEqual(servicesFor(idle, {}, []), { "wallpaper/wallpaper": null }, "cross not running → null");
+    // What a running module service itself uses (its module.json entry's
+    // "uses"), from any user of that module...
+    const owners2 = { desk: [{ module: "idle", uses: ["idle"], services: { idle: "S.qml" }, serviceUses: { idle: ["wallpaper/wallpaper"] } }] };
+    assertEqual(serviceUsesFor("idle/idle", owners2), ["wallpaper/wallpaper"], "a service's own uses");
+    assertEqual(serviceUsesFor("idle/other", owners2), [], "no uses declared → []");
+    assertEqual(serviceUsesFor("nope/x", owners2), [], "no user of the module → []");
     console.log("Services self-check passed");
 }
 

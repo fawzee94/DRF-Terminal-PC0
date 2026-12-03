@@ -32,8 +32,13 @@ Scope {
     // When true, even the item lets clicks through to whatever is under
     // it (and so can't be dragged either)...
     property bool clickThrough: false
-    // The screen holding the item — starts on the first, never null...
+    // The screen holding the item — starts on the first. Null only while
+    // no monitor exists at all (e.g. mid-suspend)...
     property var screen: Quickshell.screens[0]
+    // Its name, kept: a gone screen reads as null, so the name is what
+    // finds it again when the monitors come back...
+    // (a plain value, set only from a live screen: a binding would blank it)...
+    property string screenName: ""
     // The item's centre in global coordinates — starts mid first screen;
     // moveTo() overwrites these with plain values...
     property real globalX: screen.x + screen.width / 2
@@ -87,6 +92,18 @@ Scope {
     // The item popped onto another screen, coming in through this side
     // of it ("left", "right", "top", "bottom")...
     signal crossed(string side)
+
+    onScreenChanged: if (screen) screenName = screen.name
+    Component.onCompleted: if (screen) screenName = screen.name
+
+    // Monitors removed or added (an unplug; all of them around a suspend):
+    // a screen that's gone is swapped for the one with its name, else the
+    // first. The item keeps its spot if that's on a screen, else goes to
+    // the middle of its new one...
+    Connections {
+        target: Quickshell
+        function onScreensChanged() { root.rescueScreen(); }
+    }
 
     // Edge hold switched off (e.g. a config reload): no push any more...
     onEdgeHoldChanged: if (!edgeHold) clearPush()
@@ -225,8 +242,25 @@ Scope {
     Binding { target: root.item; property: "parent"; value: root.hostWindow ? root.hostWindow.contentItem : null }
     // Global point minus the screen corner = position inside the window,
     // minus half the item's size = centred on the point...
-    Binding { target: root.item; property: "x"; value: root.globalX - root.screen.x - root.item.width / 2 }
-    Binding { target: root.item; property: "y"; value: root.globalY - root.screen.y - root.item.height / 2 }
+    Binding { target: root.item; property: "x"; value: root.globalX - root.screen.x - root.item.width / 2; when: root.screen !== null }
+    Binding { target: root.item; property: "y"; value: root.globalY - root.screen.y - root.item.height / 2; when: root.screen !== null }
+
+    // See onScreensChanged above...
+    function rescueScreen() {
+        const next = ScreenSpace.stillThere(Quickshell.screens, screen, screenName);
+        if (next === screen) return;
+        if (next === null) {
+            screen = null;
+            return;
+        }
+        stopGlide();
+        const onScreen = ScreenSpace.screenAt(Quickshell.screens, globalX, globalY);
+        screen = onScreen || next;
+        if (!onScreen) {
+            globalX = next.x + next.width / 2;
+            globalY = next.y + next.height / 2;
+        }
+    }
 
     // A left press crossed the threshold at this global point: the drag
     // starts, keeping the gap to the item's centre as it is now (a glide
@@ -285,6 +319,8 @@ Scope {
     // or against every edge, if `everyEdge` (the pointer is out on another
     // screen). False (and no move) in a dead zone...
     function place(x, y, hold, everyEdge) {
+        // No monitor at all (mid-suspend): nowhere to go...
+        if (!screen) return false;
         if (hold) {
             const held = ScreenSpace.holdAtEdges({ x: x, y: y }, itemSize(), screen, Quickshell.screens, everyEdge);
             x = held.x;
@@ -310,7 +346,7 @@ Scope {
     // the item sits flush against that edge. Far enough, and on a real
     // screen: pop over...
     function pushCheck(p, popDistance) {
-        if (!edgeHold) return;
+        if (!edgeHold || !screen) return;
         const push = ScreenSpace.pushPast(screen, p);
         if (push.side === "" || !flushAgainst(push.side)) {
             clearPush();
