@@ -1,32 +1,22 @@
-#╒ ▸ 𜶋 𜵧 ═╾
-#╘══════╡🬥 𜵥𜶤 ⬤ ▟▛ 𜵏 𜵏 ◥▞:
-#
-#	 ᒭ ᘍ ᔵ ᗑ ᐞ ∏ ᐐ ᒶ
-#	 ᘍ ᗑ ⊔ ᒶ ᐐ ᒭ ᘎ ᔵ
-#
-#	 ᑢ ᘎ ∏ ᖷ ᐞ ᕌ
-#	 ᐳ ~/.config/ghostty/config
-#╼═╡ᖷ ᗐ ᔭ╞══════════════════════════╛
+#╒DRF═╾
+#╘══════╡CHOSTTY:
+#ᐳ ~/.config/ghostty/config
+#╼═╡fwz╞═══════════════════╛
 
-#╒╡ᕌ ᘍ ᖽ ᘍ ᔸ ᐐ ᘂ╞┅ᐧ
-#╰───────────────────────────────────────────────────────────────────────╮
-	cursor-style			=bar
-	window-inherit-font-size	=true
-#	╰────────────────────────────────────────────────────────────────╯
+# GENERAL
+	cursor-style = bar
+	window-inherit-font-size = true
 
-#╒╡ᒭ ᕼ ᘍ ᗑ ᘍ╞┅ᐧ
-#╰───────────────────────────────────────────────────────────────────────╮
-	theme			=/home/fwz/dotfiles/assets/themes/ghostty_fwz
-	font-family		="DepartureMono Nerd Font Mono"
-	background-opacity	=1
-	window-decoration	=none
-	window-show-tab-bar	=never
-	window-padding-x	=10
-	window-padding-y	=10
-#	╰────────────────────────────────────────────────────────────────╯
+# THEME
+	theme = /home/fwz/dotfiles/assets/themes/ghostty_fwz
+	font-family = "DepartureMono Nerd Font Mono"
+	background-opacity = 1
+	window-decoration = none
+	window-show-tab-bar = never
+	window-padding-x = 10
+	window-padding-y = 10
 
-#╒╡ᖼ ᘍ ⋋ ᗱ ᐞ ∏ ᕥ ᔖ╞┅ᐧ
-#╰───────────────────────────────────────────────────────────────────────╮
+# KEYBINDS
 	keybind = ctrl+r=reload_config
 	keybind = ctrl+q=close_surface
 	
@@ -47,5 +37,3 @@
 	keybind = ctrl+down=resize_split:down,10
 	keybind = ctrl+left=resize_split:left,10
 	keybind = ctrl+right=resize_split:right,10
-
-#	╰────────────────────────────────────────────────────────────────╯

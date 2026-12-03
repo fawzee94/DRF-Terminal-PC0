@@ -1,26 +1,18 @@
 # .bashrc
 : '
-╒ ▸ 𜶋 𜵧 ═╾
-╘══════╡ꔪ 🭊 ▟▛ 𜵥𜶤 𜶋 ◀:
-
-	ᗱ ᐐ ᔖ ᕼ
-	ᔵ ᘍ ᐐ ᕥ
-	ᑢ ᘎ ᗑ ᗑ ᐐ ∏ ᕥ
-	
-	ᔖ ᕼ
-	ᐳ ~/.bashrc
+╒DRF═╾
+╘══════╡BASHRC:
+ᐳ ~/.bashrc
 ╼═╡ᖷ ᗐ ᔭ╞═════════════╛
 '
 
-#╒╡ᕌ ᒶ ᘎ ᗱ ᐐ ᒶ   ᕥ ᘍ ᖷ ᔖ╞┅ᐧ
-#╰───────────────────────────────────────╮
+#+ GLOBAL DEFS
 	if [ -f /etc/bashrc ]; then
 	    . /etc/bashrc
 	fi
-#	╰────────────────────────────────╯
+#-
 
-#╒╡⊔ ᔖ ᘍ ᔵ   ᘍ ∏ ᕓ ᐞ ᔵ ᘎ ∏ ᗑ ᘍ ∏ ᒭ╞┅ᐧ
-#╰───────────────────────────────────────────────────────────────╮
+#+ USER ENVIRONMENT
 	if ! [[ "$PATH" =~ "$HOME/.local/bin:$HOME/bin:" ]]; then
 	    PATH="$HOME/.local/bin:$HOME/bin:$PATH"
 	fi
@@ -28,18 +20,16 @@
 
 	#env variables
 	export ICON_THEME=Tela-circle-manjaro-dark
-	export XCURSOR_THEME=BreezeX-Black
+	export XCURSOR_THEME=Maouzi
 	export QT_QPA_PLATFORMTHEME=qt5ct
-#	╰────────────────────────────────────────────────────────╯
+#-
 
-#╒╡ᐐ ᒶ ᐞ ᐐ ᔖ ᘍ ᔖ╞┅ᐧ
-#╰───────────────────────────────────────────────────────────────╮
+#+ ALIASES
 	alias ccl="clear && fastfetch"
 	alias ls="ls -a"
-#	╰────────────────────────────────────────────────────────╯
+#-
 
-#╒╡ᑢ ᘎ ∏ ᖷ ᐞ ᕌ   ᗑ ᘎ ᕥ ⊔ ᒶ ᘍ ᔖ╞┅ᐧ
-#╰───────────────────────────────────────────────────────────────────────╮
+#+ CONFIG MODULES
 	if [ -d ~/.bashrc.d ]; then
 	    for rc in ~/.bashrc.d/*; do
 	        if [ -f "$rc" ]; then
@@ -49,20 +39,18 @@
 	fi
 
 	unset rc
-#	╰───────────────────────────────────────────────────────────────╯
+#-
 
-#╒╡ᖷ ᔭ ᖷ╞┅ᐧ
-#╰───────────────────────────────────────────────────────────────────────╮
+#+ FZF
 	#CTRL+T = fzf select
 	#CTRL+R = fzf history
-	#CTRL+c = fzf cd
+	#CTRL+C = fzf cd
 	eval "$(fzf --bash)"
 
 	# default options
 	FZF_DEFAULT_OPTS="--layout=reverse --border=bold --border=rounded --margin=3% --color=dark --style=full"
-#	╰────────────────────────────────────────────────────────────────╯
+#-
 
-#╒╡ᔖ ᒭ ᐐ ᔵ ᒭ ⊔ ᑶ╞┅ᐧ
-#╰───────────────────────────────────────────────────────────────────────╮
+#+ STARTUP
 	fastfetch
-#	╰────────────────────────────────────────────────────────────────╯
+#-

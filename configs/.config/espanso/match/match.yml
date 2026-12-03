@@ -11,6 +11,14 @@ global_vars:
     params:
       format: "%H:%M"
       
+  - name: clipb
+    type: "clipboard"
+    
+  - name: output
+    type: shell
+    params:
+      cmd: "ls /home/fwz/home/Documents"
+      
 matches:
 
   # Email shortcut
@@ -37,6 +45,10 @@ matches:
   - trigger: ":claude"
     replace: "~/Claude"
   # Commands
+  
+  - trigger: ":test"
+    replace: "{{output}}"
+  
   - trigger: ":figlet"
     replace: "figlet -f /home/fwz/dotfiles/assets/fonts/figlet/DRF.flf"
     

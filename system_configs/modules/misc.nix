@@ -6,7 +6,7 @@
   users.users.fwz = {
     isNormalUser = true;
     description = "fwz";
-    extraGroups = [ "networkmanager" "wheel" ];
+    extraGroups = [ "networkmanager" "wheel" "lp"];
     packages = [ ];
   };
 

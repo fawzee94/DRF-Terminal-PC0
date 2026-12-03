@@ -1,7 +1,5 @@
 #!/usr/bin/env sh
 
-awww img ~/dotfiles/assets/wallpapers/wall.png &
-sleep 0.5
 waybar &
 sleep 0.5
 nm-applet &
@@ -11,7 +9,3 @@ sleep 0.5
 pasystray &
 sleep 0.2
 wl-paste --watch sh -c 'if wl-paste --list-types | grep -qx text/uri-list; then wl-paste --type text/uri-list | cliphist store; else cliphist store; fi' &
-sleep 0.2
-waypaper --random &
-sleep 0.2
-while true; do sleep 300; waypaper --random; done

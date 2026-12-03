@@ -60,9 +60,6 @@
     # Screen lock
     swayidle
     swaylock-effects
-    # Wallpaper manager
-    awww
-    waypaper
     # Audio tray applet
     pasystray
     # Settings/Themes
@@ -131,7 +128,6 @@
     
     # ---- AI ----
     unstable.claude-code
-    unstable.opencode
 
     # ---- Other ----
     # Torrent client

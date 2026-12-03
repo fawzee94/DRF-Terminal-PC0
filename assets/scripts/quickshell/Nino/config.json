@@ -2,14 +2,14 @@
 {
   # Default Theme
   "background": "#66282828",
-  "radius": 16,
+  "radius": 8,
   "borderWidth": 1,
   "accent": "#87af5f",
   "text": "#ffcdd6f4",
   "padding": 5,
   "gap": 6,
   "bold": false,
-  "font": "Departure Mono",
+  "font": "/home/fwz/Claude/cripty/build/Cripty-Regular.ttf",
   "fontSize": 12,
 
   # System
@@ -26,7 +26,7 @@
   "instances": [
     {
       "id": "nino1",
-      "restingMode": "leashed",
+      "restingMode": "anchored",
 
       # "top" or "overlay". overlay draws over scratchpads — and over
       # fullscreen windows too; there is nothing in between (lore.md L57).
@@ -41,11 +41,13 @@
       "easeMs": 2,
       "minMoveMs": 100,
       "animationSet": "Default",
-      "cycleModes": ["leashed", "anchored"],
+      "cycleModes": ["dynamic", "anchored"],
 
       "leashed": {
         "targetDistance": 23,
+        "deadzone": 1,
         "size":10,
+        "speed": 0,
         "module": "Launcher",
         "clicks": {
           "left": { "command": "switchMode", "value": "dynamic" },
@@ -73,11 +75,12 @@
         # it does not shrink on that one. Only a *parked* dynamic can show it —
         # a following one holds the cursor at targetDistance forever.
         "revealDistance": 1,
-        "collapsedWidth": 55,
+        "collapsedWidth": 20,
         "collapsedHeight": 30,
+        "radius": 4,
 
-        "width": 150,
-        "height": 30,
+        "width": 40,
+        "height": 60,
 
         # What a click anywhere on this mode does when the module under it
         # claims nothing. A bare name is the whole command; the long form
@@ -99,8 +102,9 @@
         },
         "modules": [
           { "id": "pillClock", "module": "Clock" },
-          { "id": "pillVolume", "module": "Volume" },
-          { "id": "pillLauncher", "module": "Launcher" }
+          { "id": "pillLauncher", "module": "Launcher" },
+          { "id": "pillVolume", "module": "Volume" }
+          
         ],
         "moduleOptions": {
           "pillClock": {
@@ -121,14 +125,15 @@
 
       "anchored": {
         "screen": "current",
-        "edge": "top",
+        "edge": "bottom",
         "edgeMargin": 5,
         "alignment": "center",
-        "width": 160,
-        "height": 30,
-        "collapsedWidth": 15,
-        "collapsedHeight": 15,
-        "revealDistance": 10,
+        "width": 40,
+        "height": 60,
+        "collapsedWidth": 40,
+        "collapsedHeight": 60,
+        "revealDistance": 1,
+        "speed": 0,
 
         "clicks": { "left": { "command": "switchMode", "value": "contextual" }, "right": { "command": "switchMode", "value": "contextual" } },
 
@@ -164,8 +169,8 @@
       "contextual": {
         "targetDistance": 40,
         "collapseDistance": 40,
-        "width": 160,
-        "height": 200,
+        "width": 120,
+        "height": 180,
         "deadzone": 40,
         "delayMs": 10,
         "speed": 3,
@@ -185,18 +190,12 @@
         "modules": [
           { "id": "cardControls", "module": "ControlBar" },
           { "id": "cardClock", "module": "Clock" },
-          { "id": "cardVolume", "module": "Volume" },
-          { "id": "cardsClock", "module": "Clock" },
-          { "id": "cardsVolume", "module": "Volume" },
-          { "id": "cardClock2", "module": "Clock" }
+          { "id": "cardVolume", "module": "Volume" }
         ],
         "moduleOptions": {
           "cardControls": { "buttons": ["pin", "fullScreen", "back", "close"] },
           "cardClock": { "view": "widget", "clicks": {"right": { "command": "takeover", "value": "cardClock" }} },
-          "cardVolume": { "view": "widget" },
-          "cardsClock": { "view": "icon" },
-          "cardsVolume": { "view": "icon", "clicks": {"right": { "command": "takeover", "value": "cardsVolume" }} },
-          "cardClock2": { "view": "takeover" }
+          "cardVolume": { "view": "widget" }
         }
       },
 

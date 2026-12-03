@@ -27,15 +27,6 @@
   # currently laptop-only too (see hosts/laptop.nix), that service moved
   # there with it rather than being forced onto the desktop.
   systemd.user.services = {
-    awww = {
-      description = "Background service";
-      wantedBy = [ "graphical-session.target" ];
-      serviceConfig = {
-        ExecStart = "${pkgs.awww}/bin/awww-daemon";
-        Restart = "on-failure";
-      };
-    };
-
     swayidle = {
       path = with pkgs; [ swaylock-effects niri ];
       description = "Idle Service";

@@ -1,95 +1,89 @@
-#╒ ▸ 𜶋 𜵧 ═╾
-#╘══════╡▟▛ 𜵏 🭊 𜶋 ▟▛ 𜵥𜶤 ◆ 𜴗:
-#
-#	 ᑢ ⊔ ᔖ ᒭ ᘎ ᗑ
-#	 ᑶ ᔵ ᘎ ᗑ ᑶ ᒭ 
-#
-#	 ᒭ ᘎ ᗑ ᒶ
-#	 ᐳ ~/.config/starship.toml
-#╼═╡ᖷ ᗐ ᔭ╞═════════════════════════╛
+#╒DRF═╾
+#╘══════╡STARSHIP:
+#ᐳ ~/.config/starship.toml
+#╼═╡ᖷ ᗐ ᔭ╞════════════════╛
 
-#╒╡ᕌ ᘍ ∏ ᘍ ᔵ ᐐ ᒶ╞┅ᐧ
-#╰───────────────────────────────────────────────────────────────────────╮
-	"$schema"	='https://starship.rs/config-schema.json'
+#+ GENERAL
+	"$schema" ='https://starship.rs/config-schema.json'
 
-	format		="""  $cmd_duration
+	format ="""  $cmd_duration
 $time$username$hostname
 [  │](#5e5c64)
 $directory $git_branch$git_status $nix_shell
 $character"""
-#	╰────────────────────────────────────────────────────────────────╯
+#-
 
-#╒╡ᕌ ᘍ ∏ ᘍ ᔵ ᐐ ᒶ╞┅ᐧ
-#╰───────────────────────────────────────────────────────────────────────╮
+#+ MODULES
 [hostname]
-	ssh_only		=false
-	style			="fg:#282828 bg:#87af5f"
-	format			='[󰁥 $hostname]($style)[](bg:#282828 fg:#87af5f)'
-	trim_at			='.companyname.com'
-	disabled		=false
-#	╰────────────────────────────────────────────────────────────────╯
+	ssh_only = false
+	style = "fg:#282828 bg:#87af5f"
+	format = '[󰁥 $hostname]($style)[](bg:#282828 fg:#87af5f)'
+	trim_at = '.companyname.com'
+	disabled = false
+
 [username]
-	show_always		=true
-	style_user		="bg:#87af5f fg:#282828"
-	style_root		="bg:#87af5f fg:#282828"
-	format			='[ $user]($style)'
-#	╰────────────────────────────────────────────────────────────────╯
+	show_always = true
+	style_user = "bg:#87af5f fg:#282828"
+	style_root = "bg:#87af5f fg:#282828"
+	format = '[ $user]($style)'
+
 [directory]
-	style				="fg:#eeeeee bg:#5e5c64"
-	format				="[ [ $path]($style)](#5e5c64)"
-	truncation_length	=3
-	truncation_symbol	="…/"
-#	╰────────────────────────────────────────────────────────────────╯
+	style = "fg:#eeeeee bg:#5e5c64"
+	format = "[ [ $path]($style)](#5e5c64)"
+	truncation_length = 3
+	truncation_symbol = "…/"
+
 [time]
-	disabled		=false
-	time_format		="%R" # Hour:Minute Format
-	style			="bg:#5e5c64"
-	format			='[](bg:#282828 fg:#5e5c64)[ $time ](fg:#eeeeee bg:#5e5c64)($style)[▓▒░](bg:#87af5f fg:#5e5c64)'
-#	╰────────────────────────────────────────────────────────────────╯
+	disabled = false
+	time_format = "%R" # Hour:Minute Format
+	style = "bg:#5e5c64"
+	format = '[](bg:#282828 fg:#5e5c64)[ $time ](fg:#eeeeee bg:#5e5c64)($style)[▓▒░](bg:#87af5f fg:#5e5c64)'
+
 [character]
-	format				="""[  ╰](#5e5c64)[$symbol ](fg:current_line)"""
-	success_symbol		='[●](fg:#87af5f)'
-	error_symbol		='[●](fg:bold red)'
-#	╰────────────────────────────────────────────────────────────────╯
+	format = """[  ╰](#5e5c64)[$symbol ](fg:current_line)"""
+	success_symbol = '[●](fg:#87af5f)'
+	error_symbol = '[●](fg:bold red)'
+
 [cmd_duration]
-	min_time			=0
-	show_milliseconds	=true
-	format				='[󰜷$duration](#5e5c64)'
-#	╰────────────────────────────────────────────────────────────────╯
+	min_time = 0
+	show_milliseconds = true
+	format = '[󰜷$duration](#5e5c64)'
+
 [nix_shell]
-	format				="""[[$symbol-$name $state](bg:#5e5c64 fg:#87af5f)](bg:#282828 fg:#5e5c64)"""
-	style				="bg:#5e5c64"
-	symbol				="(bg:#5e5c64 fg:#87af5f)"
-	impure_msg			="impure"
-	pure_msg			="pure"
-	unknown_msg			="?"
-#	╰────────────────────────────────────────────────────────────────╯
+	format = """[[$symbol-$name $state](bg:#5e5c64 fg:#87af5f)](bg:#282828 fg:#5e5c64)"""
+	style = "bg:#5e5c64"
+	symbol = "(bg:#5e5c64 fg:#87af5f)"
+	impure_msg = "impure"
+	pure_msg = "pure"
+	unknown_msg = "?"
+
 [git_branch]
-	format				="""[[ ](bg:#5e5c64 fg:#eeeeee)[$symbol ](bg:#5e5c64 fg:#87af5f)[$branch(:$remote_branch)](bg:#5e5c64 fg:#eeeeee)](bg:#282828 fg:#5e5c64)"""
-	style				="bg:#5e5c64"
-	symbol				="(bg:#5e5c64 fg:#87af5f)"
-#	╰────────────────────────────────────────────────────────────────╯
+	format = """[[ ](bg:#5e5c64 fg:#eeeeee)[$symbol ](bg:#5e5c64 fg:#87af5f)[$branch(:$remote_branch)](bg:#5e5c64 fg:#eeeeee)](bg:#282828 fg:#5e5c64)"""
+	style = "bg:#5e5c64"
+	symbol = "(bg:#5e5c64 fg:#87af5f)"
+
 [git_status]
-	format				='([ $ahead_behind $all_status]($style))'
-	style				="fg:#a36f3b"
-	conflicted			="="
-	ahead				="󰜷"
-	behind				="󰜮"
-	diverged			="󰘖"
-	up_to_date			=""
-	untracked			=""
-	stashed				="󰇁"
-	modified			="󱈸"
-	staged				="󱇬"
-	renamed				=""
-	deleted				="󱂥"
-	typechanged			=""
-	worktree_added		=""
-	worktree_deleted	=""
-	worktree_modified	=""
-	worktree_typechanged=""
-	index_added			=""
-	index_deleted		=""
-	index_modified		=""
-	index_typechanged	=""
-#	╰────────────────────────────────────────────────────────────────╯
+	format = '([ $ahead_behind $all_status]($style))'
+	style = "fg:#a36f3b"
+	conflicted = "="
+	ahead = "󰜷"
+	behind = "󰜮"
+	diverged = "󰘖"
+	up_to_date = ""
+	untracked = ""
+	stashed = "󰇁"
+	modified = "󱈸"
+	staged = "󱇬"
+	renamed = ""
+	deleted = "󱂥"
+	typechanged = ""
+	worktree_added = ""
+	worktree_deleted = ""
+	worktree_modified = ""
+	worktree_typechanged = ""
+	index_added = ""
+	index_deleted = ""
+	index_modified = ""
+	index_typechanged = ""
+
+#-
