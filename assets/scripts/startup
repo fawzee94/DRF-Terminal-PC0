@@ -7,3 +7,8 @@ sleep 0.5
 pasystray &
 sleep 0.2
 wl-paste --watch sh -c 'if wl-paste --list-types | grep -qx text/uri-list; then wl-paste --type text/uri-list | cliphist store; else cliphist store; fi' &
+
+#cd ~/dotfiles
+#stow -D -t ~ configs     # remove every link, using the laptop's current (old) files
+#git pull
+#stow -t ~ configs        # link again from the new files
