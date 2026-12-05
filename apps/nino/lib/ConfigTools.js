@@ -26,7 +26,7 @@ function validate(schemaNode, rawValue, path, loadFile) {
     if (schemaNode.type === "opaque") return validateOpaque(schemaNode, rawValue, path, loadFile);
     // An unrecognised type in the schema itself is a typo in schema.json,
     // not a user config mistake — say so and hand the value back as-is...
-    console.warn(`[ConfigTools] ${path || "(root)"}: unknown schema type "${schemaNode.type}"`);
+    warn(`[ConfigTools] ${path || "(root)"}: unknown schema type "${schemaNode.type}"`);
     return rawValue;
 }
 
@@ -53,7 +53,7 @@ function validateObject(schemaNode, rawValue, path, loadFile) {
     // only rules out "missing" or "actually a list", not "isn't exactly a
     // plain object"...
     if (resolved === undefined || resolved === null || isArrayLike(resolved)) {
-        console.warn(`[ConfigTools] ${path || "(root)"}: expected an object, using {}`);
+        warn(`[ConfigTools] ${path || "(root)"}: expected an object, using {}`);
         resolved = {};
     }
     // Build the validated result one declared field at a time...
@@ -73,7 +73,7 @@ function validateList(schemaNode, rawValue, path, loadFile) {
     // false on a real array that crossed a property boundary, so this
     // checks shape (`length` plus `map`) instead of the built-in tag...
     if (resolved === undefined || !isArrayLike(resolved)) {
-        console.warn(`[ConfigTools] ${path || "(root)"}: expected a list, using []`);
+        warn(`[ConfigTools] ${path || "(root)"}: expected a list, using []`);
         resolved = [];
     }
     const entrySchema = schemaNode.entry || { type: "opaque" };
@@ -87,7 +87,7 @@ function validateList(schemaNode, rawValue, path, loadFile) {
 function validateMap(schemaNode, rawValue, path, loadFile) {
     let resolved = resolveIfReference(rawValue, path, loadFile);
     if (resolved === undefined || resolved === null || typeof resolved !== "object" || isArrayLike(resolved)) {
-        console.warn(`[ConfigTools] ${path || "(root)"}: expected an object of named entries, using {}`);
+        warn(`[ConfigTools] ${path || "(root)"}: expected an object of named entries, using {}`);
         return {};
     }
     const entrySchema = schemaNode.entry || { type: "opaque" };
@@ -102,11 +102,11 @@ function validateMap(schemaNode, rawValue, path, loadFile) {
 // reference), then clamped to its floor if one is declared...
 function validateNumber(schemaNode, rawValue, path) {
     if (typeof rawValue !== "number") {
-        console.warn(`[ConfigTools] ${path}: expected a number, using default`);
+        warn(`[ConfigTools] ${path}: expected a number, using default`);
         return cloneDefault(schemaNode.default);
     }
     if (schemaNode.min !== undefined && rawValue < schemaNode.min) {
-        console.warn(`[ConfigTools] ${path}: ${rawValue} is below minimum ${schemaNode.min}, clamping`);
+        warn(`[ConfigTools] ${path}: ${rawValue} is below minimum ${schemaNode.min}, clamping`);
         return schemaNode.min;
     }
     return rawValue;
@@ -116,7 +116,7 @@ function validateNumber(schemaNode, rawValue, path) {
 // that's more than this project needs today...
 function validateColor(schemaNode, rawValue, path) {
     if (typeof rawValue !== "string") {
-        console.warn(`[ConfigTools] ${path}: expected a color string, using default`);
+        warn(`[ConfigTools] ${path}: expected a color string, using default`);
         return cloneDefault(schemaNode.default);
     }
     return rawValue;
@@ -126,7 +126,7 @@ function validateColor(schemaNode, rawValue, path) {
 function validateString(schemaNode, rawValue, path) {
     // Not text? Warn and use the default...
     if (typeof rawValue !== "string") {
-        console.warn(`[ConfigTools] ${path}: expected a string, using default`);
+        warn(`[ConfigTools] ${path}: expected a string, using default`);
         return cloneDefault(schemaNode.default);
     }
     // Text is accepted as-is...
@@ -138,7 +138,7 @@ function validateChoice(schemaNode, rawValue, path) {
     // In the allowed list? Accept it...
     if (schemaNode.values.indexOf(rawValue) !== -1) return rawValue;
     // Anything else (typo, wrong type): name the options and use the default...
-    console.warn(`[ConfigTools] ${path}: "${rawValue}" is not one of ${schemaNode.values.join(" | ")}, using default`);
+    warn(`[ConfigTools] ${path}: "${rawValue}" is not one of ${schemaNode.values.join(" | ")}, using default`);
     return cloneDefault(schemaNode.default);
 }
 
@@ -147,7 +147,7 @@ function validateChoice(schemaNode, rawValue, path) {
 function validateBool(schemaNode, rawValue, path) {
     if (rawValue === true || rawValue === "true") return true;
     if (rawValue === false || rawValue === "false") return false;
-    console.warn(`[ConfigTools] ${path}: expected true or false, using default`);
+    warn(`[ConfigTools] ${path}: expected true or false, using default`);
     return cloneDefault(schemaNode.default);
 }
 
@@ -165,10 +165,29 @@ function validateOpaque(schemaNode, rawValue, path, loadFile) {
 function resolveIfReference(rawValue, path, loadFile) {
     if (typeof rawValue !== "string") return rawValue;
     if (isTraversalUnsafe(rawValue)) {
-        console.warn(`[ConfigTools] ${path}: refusing "${rawValue}" — must not contain ".."`);
+        warn(`[ConfigTools] ${path}: refusing "${rawValue}" — must not contain ".."`);
         return undefined;
     }
     return loadFile(rawValue, path);
+}
+
+// Where warnings go while captureWarnings runs (null = the log)...
+let warningSink = null;
+
+// Runs `fn` and returns the warnings it made, instead of logging them
+// (the caller decides). QML won't let console.warn be swapped out, so
+// every warning here goes through warn() below...
+function captureWarnings(fn) {
+    // Remember an outer capture, so captures can nest...
+    const outer = warningSink;
+    const messages = [];
+    warningSink = messages;
+    try {
+        fn();
+    } finally {
+        warningSink = outer;
+    }
+    return messages;
 }
 
 // The one function this file exists to provide: strip comments first (a
@@ -177,6 +196,74 @@ function resolveIfReference(rawValue, path, loadFile) {
 // trailing commas, then let the real JSON parser handle what's left...
 function parseJson(text) {
     return JSON.parse(stripTrailingCommas(stripComments(text)));
+}
+
+// The line (1 = first) of the first spot that isn't valid config, 0 if
+// none. JSON.parse in QML only says "Parse error", never where. Stripping
+// keeps every newline, so the line matches the original file...
+function errorLine(text) {
+    const clean = stripTrailingCommas(stripComments(text));
+    const bad = firstBadSpot(clean);
+    return bad < 0 ? 0 : clean.slice(0, bad).split("\n").length;
+}
+
+// Walks plain JSON and returns where it first goes wrong, -1 if nowhere.
+// `i` is the reading position, shared by the small readers inside...
+function firstBadSpot(text) {
+    let i = 0;
+    function skipSpace() { while (i < text.length && /\s/.test(text[i])) i++; }
+    // Each reader moves `i` past one piece and says if it was valid; on
+    // false, `i` stays on the bad spot...
+    function readString() {
+        i++;
+        while (i < text.length) {
+            if (text[i] === "\\") i += 2;
+            else if (text[i] === "\"") { i++; return true; }
+            else i++;
+        }
+        return false;
+    }
+    // Items separated by commas up to `close`; `readItem` reads one...
+    function readItems(close, readItem) {
+        i++;
+        skipSpace();
+        if (text[i] === close) { i++; return true; }
+        while (true) {
+            if (!readItem()) return false;
+            skipSpace();
+            if (text[i] === ",") { i++; continue; }
+            if (text[i] === close) { i++; return true; }
+            return false;
+        }
+    }
+    // An object entry: "key": value...
+    function readEntry() {
+        skipSpace();
+        if (text[i] !== "\"" || !readString()) return false;
+        skipSpace();
+        if (text[i] !== ":") return false;
+        i++;
+        return readValue();
+    }
+    function readValue() {
+        skipSpace();
+        const char = text[i];
+        if (char === "{") return readItems("}", readEntry);
+        if (char === "[") return readItems("]", readValue);
+        if (char === "\"") return readString();
+        for (const word of ["true", "false", "null"]) {
+            if (text.startsWith(word, i)) { i += word.length; return true; }
+        }
+        // A number: the longest valid one starting here...
+        const number = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?/.exec(text.slice(i));
+        if (number === null) return false;
+        i += number[0].length;
+        return true;
+    }
+    if (!readValue()) return i;
+    skipSpace();
+    // Anything after the one top value is bad too...
+    return i < text.length ? i : -1;
 }
 
 // Removes every "#...end of line" comment, but only outside strings...
@@ -244,6 +331,12 @@ function stripTrailingCommas(text) {
     return result;
 }
 
+// Logs a warning, or hands it to the capture running right now...
+function warn(message) {
+    if (warningSink === null) console.warn(message);
+    else warningSink.push(message);
+}
+
 // A quote is "escaped" (part of the string's text, not its boundary) if
 // an odd number of backslashes lead up to it...
 function isEscapedQuote(text, pos) {
@@ -307,20 +400,6 @@ function assertEqual(actual, expected, label) {
     }
 }
 
-// Collects console.warn calls made during `fn`, then puts the real one
-// back no matter what...
-function captureWarnings(fn) {
-    const original = console.warn;
-    const messages = [];
-    console.warn = (...args) => messages.push(args.join(" "));
-    try {
-        fn();
-    } finally {
-        console.warn = original;
-    }
-    return messages;
-}
-
 function runSelfCheck() {
     // --- Parsing ---
     // Plain JSON still parses normally...
@@ -333,6 +412,20 @@ function runSelfCheck() {
     assertEqual(parseJson('{"a":1,}'), { a: 1 }, "trailing comma before }");
     // A trailing comma before "]" is dropped...
     assertEqual(parseJson("[1,2,]"), [1, 2], "trailing comma before ]");
+
+    // --- Error line ---
+    // Valid text (comments and trailing commas included) has no bad line...
+    assertEqual(errorLine('{\n  "a": [1, 2,], # note\n}'), 0, "valid dialect");
+    // A stray word is found on its own line...
+    assertEqual(errorLine('{\n  "a": 1,\n  "b": [a, 1]\n}'), 3, "bad token");
+    // Comment lines before the error don't shift the count...
+    assertEqual(errorLine('# one\n# two\n{\n  "a": nope\n}'), 4, "after comments");
+    // A missing comma shows up where the next item starts...
+    assertEqual(errorLine('{\n  "a": 1\n  "b": 2\n}'), 3, "missing comma");
+    // An unclosed brace runs to the end of the text...
+    assertEqual(errorLine('{\n  "a": 1,\n  "b": 2\n'), 4, "unclosed brace");
+    // A "#" inside a string is text, not a comment...
+    assertEqual(errorLine('{\n  "c": "#fff",\n  "d": x\n}'), 3, "hash in string");
     // A comma inside a string is left alone, not treated as trailing...
     assertEqual(parseJson('{"a":"x,"}'), { a: "x," }, "comma inside string");
 

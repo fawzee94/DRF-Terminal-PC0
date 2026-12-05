@@ -47,6 +47,8 @@ Item {
     // The top item (shown big), and the rest (the list)...
     readonly property var first: shown.length > 0 ? shown[0] : null
     readonly property var rest: shown.slice(1)
+    // What an empty list says ("" while anything's shown)...
+    readonly property string emptyText: Launcher.placeholder(shown.length, input.text, search.busy)
     // The top item is a sum: "=" on top, the result very big under it,
     // then the expression...
     // Only while typing: a remembered sum gets a plain header...
@@ -104,6 +106,7 @@ Item {
     FileSearch {
         id: search
         home: Quickshell.env("HOME")
+        tempDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
         query: root.maths || root.cmd ? "" : input.text
         // Each new query: apps ranked afresh...
         onQueryChanged: rankApps(root.rows.map(r => r.name))
@@ -139,6 +142,8 @@ Item {
             size: root.iconSize
             icon: root.first ? root.first.icon : ""
             glyph: root.first ? root.glyphFor(root.first) : root.searchGlyph
+            // Nothing shown: the magnifier is dim, its text under it...
+            opacity: root.first ? 1 : 0.4
         }
         // A sum's result, very big (long ones shrink to fit the width)...
         Text {
@@ -161,7 +166,8 @@ Item {
             width: header.width
             height: root.rowHeight
             // A remembered sum shows its expression and result...
-            text: root.first ? (root.first.kind === "maths" ? root.first.id + " = " + root.first.name : root.first.name) : ""
+            text: root.first ? (root.first.kind === "maths" ? root.first.id + " = " + root.first.name : root.first.name) : root.emptyText
+            opacity: root.first ? 1 : 0.6
             active: root.first !== null && root.selected === 0
             settings: root.theme.textScroll
             horizontalAlignment: Text.AlignHCenter
@@ -367,9 +373,9 @@ Item {
             return;
         }
         // A command runs in an interactive bash (the author's aliases work),
-        // detached; saved unless it was private...
+        // detached, a notification if it fails; saved unless it was private...
         if (chosen.kind === "command") {
-            Quickshell.execDetached(["bash", "-ic", chosen.id]);
+            Quickshell.execDetached(Launcher.watched(["bash", "-ic", chosen.id], "Command failed: " + chosen.id));
             if (!(cmd && cmd.private)) {
                 history = Launcher.withCommand(history, chosen.id, historyMax);
                 historyFile.setText(JSON.stringify(history));
@@ -378,9 +384,11 @@ Item {
             done();
             return;
         }
-        // A folder opens in the file manager, a file in its own app...
+        // A folder opens in the file manager, a file in its own app (a
+        // notification if nothing can open it)...
         if (chosen.kind === "folder" || chosen.kind === "file") {
-            Quickshell.execDetached(["xdg-open", chosen.id]);
+            Quickshell.execDetached(Launcher.watched(["xdg-open", chosen.id],
+                (chosen.kind === "folder" ? "Folder" : "File") + " launch failed: " + chosen.name));
             remember(chosen);
             done();
             return;

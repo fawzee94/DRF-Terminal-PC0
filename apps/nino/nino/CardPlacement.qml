@@ -36,8 +36,6 @@ QtObject {
     property bool placed: false
     // Whether this card currently holds the cursor reader (never twice)...
     property bool holding: false
-    // Waiting for one cursor reading to spawn centred on its monitor...
-    property bool spawnPending: false
     // A reading has arrived since this card started holding the reader...
     property bool fresh: false
     // The cursor, or null until a fresh reading is in, while held...
@@ -71,14 +69,12 @@ QtObject {
     // A closed card hands the reader back, or Nino's count stays too high...
     Component.onDestruction: {
         if (holding) cursor.release();
-        if (spawnPending) cursor.release();
     }
 
     // Every reading is a chance to move (only while this card holds it)...
     property Connections readings: Connections {
         target: root.cursor
         function onLastReadingChanged() {
-            if (root.spawnPending) root.spawnAtReading();
             if (!root.holding) return;
             root.fresh = true;
             root.update("cursor");
@@ -109,22 +105,9 @@ QtObject {
         placed = true;
     }
 
-    // Put the card in the middle of the cursor's monitor, parked there.
-    // The reader is asked for one reading (even if Nino already polls, the
-    // next one is fresh)...
-    function spawnCentred() {
-        spawnPending = true;
-        cursor.request();
-    }
-
-    // The awaited reading arrived: hand the reader back, spawn centred on
-    // its monitor (on no monitor — a dead zone — the first one)...
-    function spawnAtReading() {
-        spawnPending = false;
-        cursor.release();
-        const p = cursor.lastReading;
-        const monitor = ScreenSpace.screenAt(Quickshell.screens, p.x, p.y) || Quickshell.screens[0];
-        const spot = { x: monitor.x + monitor.width / 2, y: monitor.y + monitor.height / 2 };
+    // Put the card at `spot` (global px) on `monitor`, parked there —
+    // known before the card's windows exist (lore.md L97)...
+    function spawnAt(spot, monitor) {
         fixedScreen = monitor;
         home = spot;
         homeScreen = monitor;

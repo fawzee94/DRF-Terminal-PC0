@@ -73,6 +73,48 @@ function shownWithout(shown, id) {
     return shown.filter(s => s !== id);
 }
 
+// Popup clocks: id → { endsAt, left } (ms). Running: endsAt is when it
+// goes. Paused (hovered): endsAt null, left = what it had left. Every
+// function returns a new object, the old one untouched. `now` is handed
+// in (Date.now() in QML), so these stay pure...
+function clockStarted(clocks, id, ms, now) {
+    const next = Object.assign({}, clocks);
+    // No time (critical): no clock, it stays until clicked...
+    if (ms > 0) next[id] = { endsAt: now + ms, left: 0 };
+    else delete next[id];
+    return next;
+}
+
+function clockPaused(clocks, id, now) {
+    const clock = clocks[id];
+    if (!clock || clock.endsAt === null) return clocks;
+    return Object.assign({}, clocks, { [id]: { endsAt: null, left: Math.max(0, clock.endsAt - now) } });
+}
+
+// Resumed with what it had left, but never less than `minMs`...
+function clockResumed(clocks, id, now, minMs) {
+    const clock = clocks[id];
+    if (!clock || clock.endsAt !== null) return clocks;
+    return Object.assign({}, clocks, { [id]: { endsAt: now + Math.max(clock.left, minMs), left: 0 } });
+}
+
+function clockStopped(clocks, id) {
+    const next = Object.assign({}, clocks);
+    delete next[id];
+    return next;
+}
+
+// When the next running clock goes (null: none running)...
+function nextExpiry(clocks) {
+    const ends = Object.values(clocks).map(c => c.endsAt).filter(e => e !== null);
+    return ends.length === 0 ? null : Math.min(...ends);
+}
+
+// The ids whose time is up at `now`...
+function expiredAt(clocks, now) {
+    return Object.keys(clocks).filter(id => clocks[id].endsAt !== null && clocks[id].endsAt <= now).map(Number);
+}
+
 // Self-check, run with node and inside quickshell (lore.md L79)...
 function runSelfCheck() {
     const note = (id, extra) => Object.assign({ id: id, appName: "a", summary: "s", body: "", urgency: 1,
@@ -106,6 +148,18 @@ function runSelfCheck() {
     assertEqual(JSON.stringify(history), before, "history untouched");
     // Shown popups: in order, no twice...
     assertEqual(shownWithout(shownWith(shownWith(shownWith([], 1), 2), 1), 1), [2], "shown list");
+    // Clocks: one per notification; paused keeps what's left; resumed
+    // with at least the minimum; no time (0) means no clock...
+    let clocks = clockStarted({}, 1, 5000, 1000);
+    clocks = clockStarted(clocks, 2, 3000, 1000);
+    assertEqual([nextExpiry(clocks), clockStarted(clocks, 3, 0, 1000)[3]], [4000, undefined], "start, next, none");
+    clocks = clockPaused(clocks, 2, 3500);
+    assertEqual([clocks[2].endsAt, clocks[2].left, nextExpiry(clocks)], [null, 500, 6000], "paused keeps what's left");
+    assertEqual(clockResumed(clocks, 2, 9000, 2000)[2].endsAt, 11000, "resumed: at least the minimum");
+    assertEqual(clockResumed(clockPaused(clocks, 1, 1500), 1, 2000, 2000)[1].endsAt, 6500, "resumed: what was left");
+    assertEqual([expiredAt(clocks, 5999), expiredAt(clocks, 6000)], [[], [1]], "expired");
+    assertEqual([Object.keys(clockStopped(clocks, 1)), clockPaused(clocks, 9, 0), clockResumed(clocks, 1, 0, 2000)], [["2"], clocks, clocks],
+        "stopped; pausing or resuming the wrong one changes nothing");
     console.log("Notifications self-check passed");
 }
 

@@ -12,7 +12,8 @@ import "Notifications.js" as Notifications
 Item {
     id: root
 
-    // The module's options from config: popups' `corner` and `margin`...
+    // The module's options from config: popups' `corner`, `margin`, and
+    // `screens` ("nino": Nino's screen; "all": a copy on every screen)...
     property var options: ({})
     // Where popups open (Nino's openCard place), defaults until options come...
     readonly property var place: ({ corner: options && options.corner ? options.corner : "topRight",
@@ -30,13 +31,27 @@ Item {
     readonly property int unread: Notifications.unreadCount(history)
     // id → the app's Notification object (kept tracked while we hold it)...
     property var objects: ({})
+    // Each open popup's clock (Notifications.js), and how many of its
+    // copies the pointer is over (any = paused)...
+    property var clocks: ({})
+    property var hovers: ({})
 
     readonly property int historyCap: 50
     readonly property int maxPopups: 3
     readonly property int fallbackMs: 5000
+    // Left after a hover, a popup stays at least this long...
+    readonly property int resumeMinMs: 2000
 
     // Nino opens one of this module's cards (a popup) at `place`...
     signal openCard(string kind, string id, var args, var place)
+    // A popup is done (time up, clicked, history opened): all its copies close...
+    signal popupClosed(int id)
+
+    // Fires when the next running clock is due...
+    Timer {
+        id: clockTimer
+        onTriggered: root.tick()
+    }
 
     NotificationServer {
         // Open notifications survive a Quickshell reload...
@@ -84,10 +99,15 @@ Item {
         // ponytail: a replacement arriving while its clicked popup still plays
         // its close animation keeps a slot in `shown` until it's gone; free
         // it from the popup's destruction if it ever shows
-        if (shown.includes(record.id)) return;
+        // Already showing (replaced): its time starts again...
+        if (shown.includes(record.id)) {
+            startClock(record);
+            return;
+        }
         if (!historyOpen && Notifications.pops(record, shown.length, dnd, maxPopups)) {
             shown = Notifications.shownWith(shown, record.id);
-            openCard("popup", String(record.id), { id: record.id }, place);
+            startClock(record);
+            openPopups(record.id);
         } else {
             release(record.id, false);
         }
@@ -98,10 +118,60 @@ Item {
         return Notifications.timeoutMs(record, fallbackMs);
     }
 
-    // A popup closed: by hand (clicked) or not (timed out, history opened)...
+    // Its popup card: on Nino's screen, or one copy per screen (key
+    // "<id>@<screen>", the place naming the screen)...
+    function openPopups(id) {
+        if (!options || options.screens !== "all") {
+            openCard("popup", String(id), { id: id }, place);
+            return;
+        }
+        for (const screen of Quickshell.screens)
+            openCard("popup", `${id}@${screen.name}`, { id: id }, Object.assign({}, place, { screen: screen.name }));
+    }
+
+    // A popup closed: by hand (clicked) or not (timed out, history opened);
+    // every copy closes. Safe to call more than once...
     function popupDone(id, byHand) {
+        setClocks(Notifications.clockStopped(clocks, id));
         shown = Notifications.shownWithout(shown, id);
         release(id, byHand);
+        popupClosed(id);
+    }
+
+    // The pointer went over (on) or off one of a popup's copies: the first
+    // one over pauses its clock, the last one off resumes it...
+    function hover(id, on) {
+        const before = hovers[id] || 0;
+        const after = Math.max(0, before + (on ? 1 : -1));
+        hovers = Object.assign({}, hovers, { [id]: after });
+        if (before === 0 && after > 0) setClocks(Notifications.clockPaused(clocks, id, Date.now()));
+        if (before > 0 && after === 0) setClocks(Notifications.clockResumed(clocks, id, Date.now(), resumeMinMs));
+    }
+
+    // Its full time from now (paused at once if the pointer is on it)...
+    function startClock(record) {
+        let next = Notifications.clockStarted(clocks, record.id, timeoutOf(record), Date.now());
+        if (hovers[record.id] > 0) next = Notifications.clockPaused(next, record.id, Date.now());
+        setClocks(next);
+    }
+
+    // The clocks changed: the timer waits for the next one due...
+    function setClocks(next) {
+        clocks = next;
+        const due = Notifications.nextExpiry(next);
+        if (due === null) {
+            clockTimer.stop();
+            return;
+        }
+        clockTimer.interval = Math.max(1, due - Date.now());
+        clockTimer.restart();
+    }
+
+    // Every popup whose time is up closes. Qt's timer may fire a little
+    // early (up to 5%), so it's always set again for what's left...
+    function tick() {
+        for (const id of Notifications.expiredAt(clocks, Date.now())) popupDone(id, false);
+        setClocks(clocks);
     }
 
     // A left click on a notification (popup or history): on an app button
@@ -174,6 +244,7 @@ Item {
         live = liveLeft;
         history = Notifications.afterClose(history, id);
         shown = Notifications.shownWithout(shown, id);
+        setClocks(Notifications.clockStopped(clocks, id));
     }
 
     // A plain record of the notification (see Notifications.js), with its

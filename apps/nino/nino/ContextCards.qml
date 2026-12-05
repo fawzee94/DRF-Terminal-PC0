@@ -3,6 +3,7 @@ import Quickshell
 import "../config"
 import "Modules.js" as Modules
 import "Placement.js" as Placement
+import "../lib/ScreenSpace.js" as ScreenSpace
 
 // The open context cards: at most one control-panel card per module, plus
 // any other cards a module opens itself (openExtra — e.g. sticky notes).
@@ -24,6 +25,18 @@ Scope {
     property bool keyboardOpen: false
     // Bumped on every open and close, so each popup re-reads its chain...
     property int chainRevision: 0
+    // Cards named over IPC, waiting for one cursor reading to open centred
+    // on its monitor: module → card. Made before the reading, a card's
+    // windows would start on the wrong screen and never get the keys
+    // (lore.md L97)...
+    property var waiting: ({})
+
+    // The awaited reading (the next one after asking is fresh)...
+    Connections {
+        target: root.ninoPosition.cursor
+        enabled: Object.keys(root.waiting).length > 0
+        function onLastReadingChanged() { root.openWaiting(); }
+    }
 
     // While a popup is open, a click anywhere but the popups and Nino
     // closes every popup chain...
@@ -70,11 +83,44 @@ Scope {
             console.warn(`[ContextCards] ${module}: no card to open`);
             return;
         }
-        toggle(module, card, "centre");
+        // Open (or opening): close it...
+        if (indexOf(module) !== -1) {
+            toggle(module, card);
+            return;
+        }
+        // Still waiting for its reading: a second toggle cancels...
+        if (waiting[module] !== undefined) {
+            const rest = Object.assign({}, waiting);
+            delete rest[module];
+            setWaiting(rest);
+            return;
+        }
+        setWaiting(Object.assign({}, waiting, { [module]: card }));
+    }
+
+    // The reading is in: every waiting card opens in the middle of the
+    // cursor's monitor (on no monitor — a dead zone — the first one)...
+    function openWaiting() {
+        const p = ninoPosition.cursor.lastReading;
+        const monitor = ScreenSpace.screenAt(Quickshell.screens, p.x, p.y) || Quickshell.screens[0];
+        const centre = { x: monitor.x + monitor.width / 2, y: monitor.y + monitor.height / 2, width: 0, height: 0, screen: monitor.name, owner: "" };
+        const ready = waiting;
+        setWaiting({});
+        for (const module of Object.keys(ready)) add(module, module, ready[module], "centre", centre, null, null);
+    }
+
+    // Swaps the waiting list, holding the cursor reader while it's not
+    // empty (asked once, handed back once)...
+    function setWaiting(next) {
+        const was = Object.keys(waiting).length > 0;
+        const now = Object.keys(next).length > 0;
+        waiting = next;
+        if (now && !was) ninoPosition.cursor.request();
+        if (was && !now) ninoPosition.cursor.release();
     }
 
     // Open the module's card (card: { file, width, height, keyboard }) at
-    // `spot` ("beside" Nino or "centre" of the cursor's monitor), or close
+    // `spot` ("beside" Nino, or "centre": at `from`'s point), or close
     // it if it's open. A card already closing is left to finish. `from`
     // (optional): { x, y, width, height, screen, owner } — spawn beside that
     // box instead (centre in global px, screen name), always taking clicks,
@@ -92,8 +138,9 @@ Scope {
     // Open another of the module's cards — kind from module.json "cards",
     // `id` telling copies apart (a note's file), `args` for its view —
     // beside `from` (the card that asked), or with `place` ({ corner,
-    // margin }) in that corner of Nino's screen, stacked with the open
-    // cards of its kind there. Already open: nothing...
+    // margin, screen? }) in that corner of Nino's screen (or the screen
+    // `place` names), stacked with the open cards of its kind there.
+    // Already open: nothing...
     function openExtra(module, kind, id, args, from, place) {
         const key = `${module}/${kind}/${id}`;
         if (indexOf(key) !== -1) return;
@@ -194,7 +241,7 @@ Scope {
             keyboard: card.keyboard && !popupChild, popup: card.popup === true, spot: spot, usesJson: JSON.stringify(card.uses), servicesJson: JSON.stringify(services),
             argsJson: JSON.stringify(args), buttonsJson: JSON.stringify(card.buttons),
             frameButtons: card.frameButtons, placeJson: JSON.stringify(place),
-            stackKey: key.split("/").slice(0, 2).join("/"), placeScreen: ninoSurface.screen ? ninoSurface.screen.name : "",
+            stackKey: key.split("/").slice(0, 2).join("/"), placeScreen: place && place.screen ? place.screen : ninoSurface.screen ? ninoSurface.screen.name : "",
             fromX: from ? from.x : 0, fromY: from ? from.y : 0, fromWidth: from ? from.width : 0, fromHeight: from ? from.height : 0,
             fromScreen: from ? from.screen : "", owner: from ? from.owner : "" });
         shareServices();

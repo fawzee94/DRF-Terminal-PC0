@@ -50,6 +50,8 @@ QtObject {
     // Cursor position, polled from the compositor (lore.md L27) — only
     // while a switch needs it...
     readonly property bool needsCursor: target === "cursor" || screen === "cursor" || contact === "avoid"
+    // Hidden: nothing to place, so no polling (handed in: Cues' hidden)...
+    property bool paused: false
     property CursorService cursor: CursorService {
         pollIntervalMs: ConfigLoader.data.cursorPollIntervalMs
     }
@@ -77,6 +79,15 @@ QtObject {
     }
     onContactChanged: update("switch")
     onNeedsCursorChanged: syncPolling()
+    // Shown again: placed afresh, so the first new reading puts Nino
+    // straight at the cursor (a jump, like the launch) instead of a glide
+    // from where it hid...
+    onPausedChanged: {
+        syncPolling();
+        if (paused) return;
+        if (needsCursor) placed = false;
+        update("show");
+    }
     onFixedScreenChanged: if (fixedScreen) fixedScreenName = fixedScreen.name
     onHomeScreenChanged: if (homeScreen) homeScreenName = homeScreen.name
     // Monitors removed or added: gone screens are swapped for the ones with
@@ -136,7 +147,8 @@ QtObject {
     // behind a morph and hang off an edge) — unless Nino is gliding over
     // to another monitor, then that glide is re-aimed...
     function update(cause) {
-        if (surface.dragging) return;
+        // Hidden: placed when shown (update "show")...
+        if (surface.dragging || paused) return;
         if (!placed && needsCursor && !freshCursor) return;
         const spot = Placement.spotFor(placementState(), placementWorld(),
                                        { ScreenSpace: ScreenSpace, FollowMath: FollowMath });
@@ -267,12 +279,15 @@ QtObject {
         return { edge: spot.edge, alignment: spot.alignment, margin: anchor.margin, drop: anchor.drop };
     }
 
-    // Hold the cursor service exactly while needed — never twice...
+    // Hold the cursor service exactly while needed and shown — never
+    // twice. Worked out here, not read from a binding: inside a change
+    // handler a binding can still hold its old value (lore.md L46)...
     function syncPolling() {
-        if (needsCursor === holding) return;
-        holding = needsCursor;
+        const wanted = needsCursor && !paused;
+        if (wanted === holding) return;
+        holding = wanted;
         fresh = false;
-        if (needsCursor) cursor.request();
+        if (wanted) cursor.request();
         else cursor.release();
     }
 

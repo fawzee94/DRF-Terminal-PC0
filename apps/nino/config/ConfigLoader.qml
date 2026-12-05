@@ -14,6 +14,9 @@ Singleton {
 
     // The validated, defaulted result everything else reads...
     property var data: ({})
+    // What the last read found wrong, one line each ([] = all fine). A
+    // new list on every read, so every read notifies...
+    property var problems: []
     // A reload() is waiting for its read to finish...
     property bool reloading: false
 
@@ -58,25 +61,47 @@ Singleton {
     // `loaded` — never straight after reload(), lore.md L33)...
     function updateData() {
         // Parse the text that's there right now...
+        const text = configFile.text();
         let parsed;
         try {
-            parsed = ConfigTools.parseJson(configFile.text());
+            parsed = ConfigTools.parseJson(text);
         } catch (e) {
             // Keep whatever `data` already held — a bad edit should not
             // blank out a config that was working a moment ago...
-            console.warn("[ConfigLoader] config.json is not valid JSON — keeping previous config: " + e.message);
+            report([parseProblem("config.json", text) + " — keeping previous config"]);
             return;
         }
         // Validate it against the schema, handing the validator a way to
-        // follow a split-file reference if it meets one...
-        const validated = ConfigTools.validate(schema, withDefaults(parsed), "", loadFile);
+        // follow a split-file reference if it meets one. Its warnings
+        // (values swapped for defaults) are collected, not just logged...
+        let validated;
+        const found = ConfigTools.captureWarnings(() => {
+            validated = ConfigTools.validate(schema, withDefaults(parsed), "", loadFile);
+        });
         // No states means no Nino: refuse it, keep what was there (at
         // startup that's nothing, and the shell exits)...
         if (Object.keys(validated.states).length === 0) {
-            console.warn("[ConfigLoader] config has no states — keeping previous config");
+            report(found.concat(["config has no states — keeping previous config"]));
             return;
         }
         data = validated;
+        report(found);
+    }
+
+    // Logs each problem and publishes them as the new list...
+    function report(found) {
+        // Without ConfigTools' "[ConfigTools] " tag: these are the user's...
+        const plain = found.map(message => message.replace(/^\[\w+\] /, ""));
+        for (const message of plain) console.warn("[ConfigLoader] " + message);
+        problems = plain;
+    }
+
+    // "<file> line N: not valid JSON" (no line if the finder sees none);
+    // an empty text is a file that's missing or blank...
+    function parseProblem(fileName, text) {
+        if (text.trim() === "") return `${fileName}: missing or empty`;
+        const line = ConfigTools.errorLine(text);
+        return line > 0 ? `${fileName} line ${line}: not valid JSON` : `${fileName}: not valid JSON`;
     }
 
     // A copy of the parsed config where every state is stateDefaults with
@@ -101,10 +126,13 @@ Singleton {
     function loadFile(relativePath, path) {
         // A short-lived FileView, created just for this one read...
         const view = splitFile.createObject(root, { path: Quickshell.shellPath("config/" + relativePath) });
+        const text = view.text();
         try {
-            return ConfigTools.parseJson(view.text());
+            return ConfigTools.parseJson(text);
         } catch (e) {
-            console.warn(`[ConfigLoader] could not read "${relativePath}" at ${path}: ${e.message}`);
+            // validate() calls this inside updateData's capture, so the
+            // warning joins the problems list...
+            ConfigTools.warn(`${parseProblem(relativePath, text)} (at ${path})`);
             return undefined;
         } finally {
             // Thrown away either way — nothing keeps this one around...

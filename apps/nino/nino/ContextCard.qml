@@ -72,12 +72,12 @@ Scope {
     // A popup's view asked to close its whole chain...
     signal closeChainRequested()
 
-    // Spawned parked, beside where Nino is heading, or centred on the
-    // cursor's monitor once a reading is in...
+    // Spawned parked, beside where Nino is heading, or at a "centre" spot
+    // worked out before the card was made (from: its point and screen)...
     Component.onCompleted: {
         if (placeJson !== "null") return;
         if (spot === "centre") {
-            placement.spawnCentred();
+            placement.spawnAt({ x: fromX, y: fromY }, screenNamed(fromScreen));
             return;
         }
         if (owner !== "") {

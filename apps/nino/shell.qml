@@ -43,7 +43,12 @@ ShellRoot {
     }
 
     // Target, screen and contact: where Nino sits — moves Nino via the surface...
-    PositionState { id: ninoPosition; surface: ninoSurface }
+    PositionState {
+        id: ninoPosition
+        surface: ninoSurface
+        // Hidden: no cursor polling...
+        paused: ninoCues.hidden
+    }
 
     // One running copy of each service the shown views and open cards use,
     // Nino's cursor shared among them...
@@ -105,6 +110,9 @@ ShellRoot {
         moduleServices: ninoServices
         contextCards: contextCards
     }
+
+    // A critical notification whenever reading the config found problems...
+    ConfigAlert {}
 
     // Ends this process — Qt.quit() does nothing in Quickshell...
     ShellExit { id: shellExit }

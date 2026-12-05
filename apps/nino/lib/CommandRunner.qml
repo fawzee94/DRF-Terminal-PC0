@@ -9,4 +9,10 @@ QtObject {
     function run(command) {
         if (command !== "") Quickshell.execDetached(["sh", "-c", command]);
     }
+
+    // Run a program with its arguments as a list, no shell: nothing in
+    // them needs quoting (["notify-send", "title", "body"])...
+    function runArgs(args) {
+        Quickshell.execDetached(args);
+    }
 }

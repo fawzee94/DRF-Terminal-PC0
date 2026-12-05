@@ -9,9 +9,10 @@
   # (read, unless its app buttons still wait for a choice) or the app
   # button clicked (that choice: read; it stays in history showing the
   # choice); middle click or ✕ deletes. Card buttons: clear all, do not
-  # disturb. Popups are cards in a corner of the screen Nino is on
-  # (options corner, margin), stacked, sliding up as others close, at most
-  # 3: the app's time, else 5 s; critical stays. During do not disturb only
+  # disturb. Popups are cards in a corner of the screen Nino is on, or of
+  # every screen (options corner, margin, screens), stacked, sliding up as
+  # others close, at most 3: the app's time, else 5 s, paused while the
+  # pointer is on it (≥ 2 s left after); critical stays. During do not disturb only
   # critical pops; the rest wait, unread, in history.
   "services": { "notifications": "Service.qml" },
   "views": {
@@ -33,6 +34,9 @@
     # the corner's edges. The service reads these from the "desktop" entry.
     "corner": { "type": "choice", "values": ["topRight", "topLeft", "bottomRight", "bottomLeft"], "default": "topRight" },
     "margin": { "type": "number", "default": 12, "min": 0 },
+    # "nino": popups on the screen Nino is on; "all": a copy on every
+    # screen (one clock: hover any copy pauses all, a click closes all).
+    "screens": { "type": "choice", "values": ["nino", "all"], "default": "nino" },
     # The icon's glyphs. Defaults: Nerd Font bell / bell off.
     "glyph": { "type": "string", "default": "󰂚" },
     "dndGlyph": { "type": "string", "default": "󰂛" }

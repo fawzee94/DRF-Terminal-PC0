@@ -1,10 +1,13 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import "Launcher.js" as Launcher
 
 // The launcher's own search service: finds files and folders under `home`
 // whose name matches `query`, with fzf if it's installed, else with find
-// alone. Also ranks app names with fzf, and checks which saved paths still
+// alone. With fzf, home is walked once (on the first query) into a temp
+// file in `tempDir`, and every search filters that list; the file goes
+// with the card. Also ranks app names with fzf, and checks which saved paths still
 // exist. Owned by the launcher card, made and gone with it.
 Item {
     id: root
@@ -12,10 +15,31 @@ Item {
     // Handed in...
     property string query: ""
     property string home: ""
+    // Where the walked list goes (RAM: the runtime folder)...
+    property string tempDir: "/tmp"
+    // Walks home once into walkFile (find dies with sh, lore.md L78). Done
+    // when the file has something in it (find exits non-zero on any
+    // unreadable folder, so its code says nothing); a failed walk falls
+    // back to find per search...
+    Process {
+        id: walker
+        command: ["sh", "-c", "setpriv --pdeathsig KILL find \"$1\" -printf '%y\\t%p\\n' 2>/dev/null > \"$2\"; [ -s \"$2\" ]",
+            "sh", root.home, root.walkFile]
+        onExited: code => {
+            if (code === 0) root.walked = true;
+            else root.useFzf = false;
+            // The query waiting for the walk searches now...
+            if (root.searchedFor !== "") root.start();
+        }
+    }
+
     // Is fzf installed? Checked once, when this is made...
     property bool useFzf: false
     // A search is running, or its last lines are still going in...
     readonly property bool running: current !== null || draining
+    // Results may still come: typing hasn't paused yet, a search runs,
+    // or the fzf check hasn't answered...
+    readonly property bool busy: query !== "" && (!checked || debounce.running || running || walker.running)
     // The matches of the current query, best first, at most `max`. Replaced,
     // never edited...
     property var items: []
@@ -41,20 +65,39 @@ Item {
     // running one was started for...
     property var appNames: []
     property string appRankFor: ""
+    // The query the running search is for ("" once stopped), and the last
+    // finished one that found nothing (a longer one can skip searching)...
+    property string searchedFor: ""
+    property string emptyFor: ""
+    // The walked list: its file (named now, so it can be removed even if
+    // the walk is cut short), and whether it's complete...
+    readonly property string walkFile: `${tempDir}/nino-launcher-walk-${Date.now()}-${Math.floor(Math.random() * 1e6)}.txt`
+    property bool walked: false
 
     // A new query: the old search is stopped and its results dropped; a new
     // one starts once typing pauses...
     onQueryChanged: {
         stop();
         items = [];
+        // Nothing found for a shorter form of it: nothing to find now...
+        if (Launcher.canSkip(emptyFor, query)) return;
         if (query !== "") debounce.restart();
         else debounce.stop();
     }
 
-    Component.onDestruction: stop()
+    // Gone with the card: the search stops, the walked list is removed...
+    Component.onDestruction: {
+        stop();
+        Quickshell.execDetached(["rm", "-f", walkFile]);
+    }
+
+    // A search ran to its end (not stopped) and found nothing: remember it...
+    onRunningChanged: if (!running && searchedFor !== "" && items.length === 0) emptyFor = searchedFor
+
 
     // Stop the running search; what it found so far stays...
     function stop() {
+        searchedFor = "";
         debounce.stop();
         buffer = [];
         draining = false;
@@ -90,21 +133,27 @@ Item {
 
     // Start a search for the current query...
     function start() {
+        searchedFor = query;
         buffer = [];
+        // With fzf, the walk comes first (once); it calls back here when done...
+        if (useFzf && !walked) {
+            if (!walker.running) walker.running = true;
+            return;
+        }
         current = runner.createObject(root, { command: commandFor(query) });
         current.running = true;
     }
 
     // The search command. The query is an argument, never part of a shell
     // line. find's glob characters are escaped so they match themselves.
-    // With fzf it's a pipeline under sh: stopping kills only sh, so find and
-    // fzf are started with "die when your parent dies" (setpriv, lore.md L78)...
+    // With fzf it filters the walked list, under sh: stopping kills only
+    // sh, so fzf is started with "die when your parent dies" (setpriv,
+    // lore.md L78)...
     function commandFor(q) {
         if (useFzf)
             return ["sh", "-c",
-                "setpriv --pdeathsig KILL find \"$1\" -printf '%y\\t%p\\n' 2>/dev/null"
-                + " | setpriv --pdeathsig KILL fzf --filter \"$2\" --delimiter / --nth -1 | head -n " + max,
-                "sh", home, q];
+                "setpriv --pdeathsig KILL fzf --filter \"$2\" --delimiter / --nth -1 < \"$1\" | head -n " + max,
+                "sh", walkFile, q];
         return ["find", home, "-iname", "*" + Launcher.globEscape(q) + "*", "-printf", "%y\\t%p\\n"];
     }
 
@@ -113,12 +162,15 @@ Item {
     function flush() {
         const lines = buffer.slice(0, chunk);
         buffer = buffer.slice(chunk);
+        if (lines.length > 0) {
+            const next = useFzf ? items.concat(Launcher.pathItems(lines.join("\n"))).slice(0, max)
+                : Launcher.keepBest(items, lines, query, max);
+            // Handed on only when it changed: every new list redraws the card...
+            if (!Launcher.sameItems(next, items)) items = next;
+        }
+        // Done only once the last lines are in `items` (a search ending
+        // with nothing in them is remembered as "found nothing")...
         if (current === null && buffer.length === 0) draining = false;
-        if (lines.length === 0) return;
-        const next = useFzf ? items.concat(Launcher.pathItems(lines.join("\n"))).slice(0, max)
-            : Launcher.keepBest(items, lines, query, max);
-        // Handed on only when it changed: every new list redraws the card...
-        if (!Launcher.sameItems(next, items)) items = next;
     }
 
     // One search process; a fresh one per query, so a stopped one can't
@@ -131,9 +183,11 @@ Item {
                 onRead: line => { if (proc === root.current) root.buffer.push(line); }
             }
             // Done by itself: gone, its waiting lines still go in...
+            // `draining` before `current`: `running` never blinks false
+            // while lines still wait (a blink read as "found nothing")...
             onExited: if (proc === root.current) {
-                root.current = null;
                 root.draining = root.buffer.length > 0;
+                root.current = null;
                 proc.destroy();
             }
         }

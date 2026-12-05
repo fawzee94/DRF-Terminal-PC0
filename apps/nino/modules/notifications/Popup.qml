@@ -2,7 +2,8 @@ import QtQuick
 
 // One notification popup (Nino opens it for the service's openCard): the
 // notification's Box. Reads its record live from the service by id: a
-// replacement shows here and starts the time again. Time up → closed.
+// replacement shows here. Its time is the service's (one clock for all
+// its copies): the pointer over it pauses it; time up → closed.
 // Left click runs the default action (read, unless a choice waits), or the
 // app button clicked (that choice: read); right click just closes. Gone
 // elsewhere (closed by the app) or the history opened → closed.
@@ -21,13 +22,10 @@ Item {
     // Ask Nino to close this card...
     signal done()
 
-    // Gone elsewhere: close too; replaced: its time starts again...
-    onRecordChanged: {
-        if (!service) return;
-        if (record === undefined) done();
-        else startTime();
-    }
-    Component.onCompleted: if (record !== undefined) startTime()
+    // Gone elsewhere: close too...
+    onRecordChanged: if (service && record === undefined) done()
+    // Gone while the pointer is on it: the service stops counting it...
+    Component.onDestruction: if (service && hoverHandler.hovered) service.hover(args.id, false)
 
     // The history opened: it shows everything, so popups go (still unread)...
     Connections {
@@ -39,13 +37,16 @@ Item {
         }
     }
 
-    // Time's up: the service hears it timed out, then the card closes...
-    Timer {
-        id: timer
-        onTriggered: {
-            root.service.popupDone(root.args.id, false);
-            root.done();
-        }
+    // Done (time up, or any copy clicked): every copy closes...
+    Connections {
+        target: root.service
+        function onPopupClosed(id) { if (id === root.args.id) root.done(); }
+    }
+
+    // The pointer over it pauses its time, off resumes it...
+    HoverHandler {
+        id: hoverHandler
+        onHoveredChanged: if (root.service) root.service.hover(root.args.id, hovered)
     }
 
     Box {
@@ -62,14 +63,5 @@ Item {
         // Clicked: closed (an action may have closed it already)...
         service.popupDone(args.id, true);
         done();
-    }
-
-    // Start its time from now (0 = stays until clicked: no timer)...
-    function startTime() {
-        if (!service) return;
-        const ms = service.timeoutOf(record);
-        timer.stop();
-        timer.interval = Math.max(1, ms);
-        if (ms > 0) timer.start();
     }
 }

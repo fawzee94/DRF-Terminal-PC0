@@ -10,8 +10,13 @@ import "nino/Lock.js" as Lock
 
 // Nino's lock screen: its own small program (`qs -p lock.qml`), started
 // by the idle module, so a Nino crash or reload never touches a lock.
-// Locks on start: every screen shows its wallpaper, Nino's screen the
-// tarot card with the clock and password field. Exits once unlocked.
+// Every screen shows its wallpaper, Nino's screen the tarot card with
+// the clock and password field. The fades are a normal overlay window per
+// screen; the session lock itself is opaque and only starts once the
+// overlay is fully shown, and is released over it before it fades out —
+// so mango's black stays under the lock (allow_lock_transparent=0) and a
+// monitor re-added after a suspend never shows the desktop. Exits once
+// unlocked.
 // Set up through NINO_LOCK_* variables (nino/Lock.js).
 ShellRoot {
     id: root
@@ -33,9 +38,12 @@ ShellRoot {
     // The screen with the card (Nino's, else the first)...
     readonly property string cardScreen: Lock.cardScreen(Quickshell.screens.map(s => s.name), setup.screen)
     readonly property int fadeMs: setup.fade ? ConfigLoader.data.animations.lock.durationMs : 0
-    // How much of the lock shows (0 = see-through, 1 = all), on every screen...
-    // Fading in starts see-through; the sleep path shows all at once...
+    // How much of the overlay shows (0 = see-through, 1 = all), on every
+    // screen. Fading in starts see-through; the sleep path shows all at once...
     property real shown: setup.fade ? 0 : 1
+    // The session lock is wanted: at once on the sleep path, else once the
+    // fade-in is done; false again on unlock (released over the overlay)...
+    property bool locking: !setup.fade
     // True from the first unlock request: input stops counting...
     property bool leaving: false
     // In the grace time any key or pointer move unlocks, no password...
@@ -57,22 +65,58 @@ ShellRoot {
     // The lock itself: one surface per screen, made by Quickshell...
     WlSessionLock {
         id: sessionLock
-        locked: true
+        locked: root.locking
         // Mango confirms the lock: tell the Nino that started it (this
         // folder), so a waiting sleep can go...
         onSecureStateChanged: if (secure && root.sleepComing) root.reportUp()
 
         WlSessionLockSurface {
             id: surface
-            // See-through, so the lock can fade in over the desktop
-            // (Mango: allow_lock_transparent)...
-            color: "transparent"
+            // Opaque: it only starts once the overlay under it is fully shown...
+            color: "black"
 
             LockScreen {
                 anchors.fill: parent
-                opacity: root.shown
                 wallpaper: root.setup.wallpapers[surface.screen ? surface.screen.name : ""] || ""
                 withCard: surface.screen !== null && surface.screen.name === root.cardScreen
+                inGrace: root.inGrace
+                busy: pam.active || root.leaving
+                wrongCount: root.wrongCount
+                errorText: root.errorText
+                typed: root.password.length
+                capsOn: root.capsOn
+                onGraceBroken: root.unlock()
+                onActivity: root.activity()
+                onKeyPressed: event => root.key(event)
+            }
+        }
+    }
+
+    // The overlay: one window per screen, the same look, carrying the fades.
+    // Over the desktop before the lock starts (it takes the keys then, for
+    // grace and early typing) and after it's released (click-through)...
+    Variants {
+        model: Quickshell.screens
+
+        PanelWindow {
+            id: overlay
+            required property var modelData
+            screen: modelData
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "nino-lock"
+            WlrLayershell.keyboardFocus: root.leaving ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
+            exclusionMode: ExclusionMode.Ignore
+            anchors { top: true; bottom: true; left: true; right: true }
+            color: "transparent"
+            // Leaving: clicks go through to the desktop (an empty region)...
+            mask: Region { item: root.leaving ? null : overlayScreen }
+
+            LockScreen {
+                id: overlayScreen
+                anchors.fill: parent
+                opacity: root.shown
+                wallpaper: root.setup.wallpapers[overlay.modelData.name] || ""
+                withCard: overlay.modelData.name === root.cardScreen
                 inGrace: root.inGrace
                 busy: pam.active || root.leaving
                 wrongCount: root.wrongCount
@@ -104,7 +148,7 @@ ShellRoot {
         }
     }
 
-    // Fade in at start (or show at once)...
+    // Fade in at start (or show at once), then lock...
     NumberAnimation {
         id: fadeIn
         target: root
@@ -112,16 +156,17 @@ ShellRoot {
         to: 1
         duration: root.fadeMs
         running: true
+        onFinished: if (!root.leaving) root.locking = true
     }
 
-    // Fade out, then unlock and end...
+    // Unlocked (the lock already released): fade the overlay out, then end...
     NumberAnimation {
         id: fadeOut
         target: root
         property: "shown"
         to: 0
         duration: root.fadeMs
-        onFinished: root.release()
+        onFinished: shellExit.exit()
     }
 
     Timer {
@@ -150,11 +195,12 @@ ShellRoot {
 
     ShellExit { id: shellExit }
 
-    // Never locked within 5 s (the compositor refused, another locker
-    // holds the session): end, so the lock file is free for the next try...
+    // Never locked within 5 s of asking (the compositor refused, another
+    // locker holds the session): end, so the lock file is free for the
+    // next try...
     Timer {
         interval: 5000
-        running: true
+        running: root.locking
         onTriggered: if (!sessionLock.secure) {
             console.warn("[lock] the session never locked — exiting");
             shellExit.exit();
@@ -179,6 +225,7 @@ ShellRoot {
             if (!root.leaving) {
                 fadeIn.stop();
                 root.shown = 1;
+                root.locking = true;
             }
             if (sessionLock.secure) root.reportUp();
         }
@@ -254,19 +301,16 @@ ShellRoot {
         if (!pam.start()) errorText = "can't start the check";
     }
 
-    // Right password, grace or the test escape: fade out, then release...
+    // Right password, grace or the test escape: the lock is released over
+    // the overlay (same look), which then fades out. Cancelled mid-fade-in,
+    // the lock never started: the overlay just fades back...
     function unlock() {
         if (leaving) return;
         leaving = true;
         fadeIn.stop();
+        if (sleptScreens.length > 0) wakeScreens();
+        locking = false;
         fadeOut.from = shown;
         fadeOut.start();
-    }
-
-    // The fade is over: unlock the session and end the program...
-    function release() {
-        if (sleptScreens.length > 0) wakeScreens();
-        sessionLock.locked = false;
-        shellExit.exit();
     }
 }

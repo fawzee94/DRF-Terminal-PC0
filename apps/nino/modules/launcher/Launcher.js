@@ -114,6 +114,16 @@ function pathItems(text) {
     return found;
 }
 
+// Can a file search for `query` be skipped? Yes when the last finished
+// one, for `emptyQuery`, found nothing and `query` only adds to its end:
+// more text never finds more (fzf and find both narrow). Not with fzf's
+// OR (|) or NOT (!), where more text can find more...
+function canSkip(emptyQuery, query) {
+    if (!emptyQuery) return false;
+    if (/[|!]/.test(emptyQuery + query)) return false;
+    return query.startsWith(emptyQuery);
+}
+
 // The query with find's glob characters (* ? [ \) made literal...
 function globEscape(query) {
     return query.replace(/[*?[\\]/g, "\\$&");
@@ -162,6 +172,33 @@ function commandLayout(command, history) {
 function startSelection(list, cmd) {
     if (list.length === 0 || (cmd !== null && cmd.command === "")) return -1;
     return 0;
+}
+
+// What an empty list says instead ("" while anything's shown): a hint
+// with nothing typed, then "Searching…" until every search has answered...
+function placeholder(shownCount, query, searching) {
+    if (shownCount > 0) return "";
+    if (query === "") return "Type to search";
+    return searching ? "Searching…" : "No results";
+}
+
+// Runs `argv` and tells the user only if it failed (`title`, the
+// notification's, says what failed): a bash script, started
+// detached so it outlives the card, waits for the end. Only the last 5
+// lines of errors are kept (a chatty app can't fill memory), minus the
+// noise `bash -ic` prints (job control, and "exit" when a script exits). Exit 1–128 notifies; 0 is
+// fine, above 128 was a signal (killed, logout). Arguments go in as
+// arguments, never pasted into the script...
+const watchScript = 'title=$1; shift\n'
+    + 'err=$("$@" 2>&1 >/dev/null | grep -v -E "no job control in this shell|cannot set terminal process group|^exit$"'
+    + ' | tail -n 5; exit "${PIPESTATUS[0]}")\n'
+    + 'code=$?\n'
+    + '[ "$code" -ge 1 ] && [ "$code" -le 128 ] || exit 0\n'
+    + 'last=$(printf "%s\\n" "$err" | tail -n 1)\n'
+    + 'notify-send -a Nino "$title" "exit $code${last:+: $last}"\n';
+
+function watched(argv, title) {
+    return ["bash", "-c", watchScript, "nino-launcher", title].concat(argv);
 }
 
 // The field's text for a command (Tab), keeping a private one private...
@@ -426,6 +463,17 @@ function runSelfCheck() {
         startSelection([1, 2], null), startSelection([], null)], [-1, 0, 0, -1], "start selection");
     // Tab keeps a private command private...
     assertEqual([commandText("ls", false), commandText("ls", true)], [">ls", " >ls"], "command text");
+    // An empty list says why: nothing typed, still searching, or nothing found...
+    assertEqual([placeholder(0, "", false), placeholder(0, "zz", true), placeholder(0, "zz", false), placeholder(2, "zz", true)],
+        ["Type to search", "Searching…", "No results", ""], "placeholder");
+    // After a query with no files, one that only adds to its end can't
+    // find any — unless fzf's OR (|) or NOT (!) is in either...
+    assertEqual([canSkip("zzq", "zzqx"), canSkip("zzq", "zzq"), canSkip("zzq", "zz"), canSkip("zzq", "azzq"),
+        canSkip("zzq", "zzq | fire"), canSkip("zzq !a", "zzq !ab"), canSkip("", "a"), canSkip(null, "a")],
+        [true, true, false, false, false, false, false, false], "can skip");
+    // A watched run: bash runs the script, then the title, then argv as is...
+    const run = watched(["xdg-open", "/a b"], "File launch failed: a b");
+    assertEqual([run[0], run[1], run.slice(3)], ["bash", "-c", ["nino-launcher", "File launch failed: a b", "xdg-open", "/a b"]], "watched run");
     console.log("Launcher self-check passed");
 }
 
