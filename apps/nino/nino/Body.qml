@@ -28,6 +28,11 @@ Item {
     // This state's box (width/height/radius) and grid — re-read on reload, so edited
     // values still apply...
     readonly property var stateConfig: ConfigLoader.data.states[shownState]
+    // Overflow flock: Nino is the flock's leader, an empty card (its pages
+    // fly around it, FlockView), clicked through the flock's own clicks...
+    readonly property bool leads: stateConfig.overflow === "flock"
+    readonly property var cardConfig: leads ? Object.assign({}, stateConfig, { modules: [], overflow: "none" }) : stateConfig
+    readonly property var clicks: leads ? stateConfig.flock.clicks : stateConfig.clicks
     // The state names config has, in config order...
     readonly property var stateNames: Object.keys(ConfigLoader.data.states)
     // The state actually shown: stateName if config has it, else the first
@@ -131,7 +136,7 @@ Item {
             width: root.width
             height: root.height
             solid: root.turnPicture
-            stateConfig: root.stateConfig
+            stateConfig: root.cardConfig
             moduleServices: root.moduleServices
             debugGrid: root.debugGrid
             radius: root.radius
@@ -238,14 +243,18 @@ Item {
     }
     onTurnBusyChanged: keepPageInRange()
 
+    // The pointer is over Nino (a flock's leader: the flock holds still)...
+    readonly property bool hovered: hover.hovered
+    HoverHandler { id: hover }
+
     // The wheel scrolls the modules, or turns the deck's cards; with
-    // overflow none it isn't taken at all...
+    // overflow none or flock it isn't taken at all...
     WheelHandler {
         target: null
         // Every device: on Wayland a mouse wheel can arrive as an unknown
         // device, which the default (mouse, touchpad) silently drops (lore.md L70)...
         acceptedDevices: PointerDevice.AllDevices
-        enabled: root.stateConfig.overflow !== "none"
+        enabled: root.stateConfig.overflow === "scroll" || root.stateConfig.overflow === "deck"
         onWheel: event => {
             if (root.stateConfig.overflow === "scroll") front.scrollBy(root.wheelPixels(event));
             else root.deckWheel(event);

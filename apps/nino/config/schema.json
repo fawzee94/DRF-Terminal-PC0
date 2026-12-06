@@ -28,17 +28,6 @@
     # one-shot queries, so this is a real tuning knob, not decoration.
     "cursorPollIntervalMs": { "type": "number", "default": 16, "min": 1 },
 
-    # Where Nino sits: three independent switches.
-    # target: what its spot is measured from — anchor (a screen edge
-    # spot, see "anchor"), free (wherever you left it), cursor (trails
-    # the cursor, see "cursorDistance").
-    "target": { "type": "choice", "values": ["anchor", "free", "cursor"], "default": "anchor" },
-    # screen: which monitor it lives on — fixed (stays on its monitor),
-    # cursor (moves to whichever monitor the cursor is on).
-    "screen": { "type": "choice", "values": ["fixed", "cursor"], "default": "fixed" },
-    # contact: avoid (clicks pass through, it gets out of the cursor's
-    # way and comes back) or interact (clickable and draggable).
-    "contact": { "type": "choice", "values": ["avoid", "interact"], "default": "interact" },
     # The order IPC cycleTargets steps through targets, wrapping round;
     # leave one out to skip it.
     "targetCycle": { "type": "list", "entry": { "type": "string" }, "default": ["anchor", "free", "cursor"] },
@@ -70,7 +59,8 @@
     # band (bottomInset + half the symbol); elsewhere they may cross the frame.
     # overflow (per state): more modules than fit — none: show what fits;
     # scroll: one tall grid, the wheel scrolls, edges fade; deck: cards of
-    # modules, the wheel goes card to card (animations.deck).
+    # modules, the wheel goes card to card (animations.deck); flock: every
+    # card flies around Nino on its own (see the state's "flock").
     # stateDefaults: what states share. Each state is this block with the
     # state's own fields on top — objects merge key by key, lists and
     # values replace whole (a state's modules replace the shared list).
@@ -96,21 +86,44 @@
           "width": { "type": "number", "default": 1, "min": 0 },
           "symbol": { "type": "string", "default": "✦" },
           "symbolSize": { "type": "number", "default": 10, "min": 1 } } },
-        "overflow": { "type": "choice", "values": ["none", "scroll", "deck"], "default": "none" },
+        "overflow": { "type": "choice", "values": ["none", "scroll", "deck", "flock"], "default": "none" },
         "rowAlignment": { "type": "choice", "values": ["start", "center", "end"], "default": "center" },
-        # The resting spot for target "anchor". Edge picks the side of the
+        # Where Nino sits: three independent switches. A state forces the
+        # ones its own block sets; the rest come from stateDefaults, shared
+        # by every state that doesn't set them (IPC changes the shared value,
+        # or, in a state that forces the field, only until you leave it; a
+        # reload resets them).
+        # target: what its spot is measured from — anchor (a screen edge
+        # spot, see "anchor"), free (wherever you left it), cursor (trails
+        # the cursor, see "cursorDistance").
+        "target": { "type": "choice", "values": ["anchor", "free", "cursor"], "default": "anchor" },
+        # screen: which monitor it lives on — fixed (stays on its monitor),
+        # cursor (moves to whichever monitor the cursor is on).
+        "screen": { "type": "choice", "values": ["fixed", "cursor"], "default": "fixed" },
+        # contact: avoid (clicks pass through, it gets out of the cursor's
+        # way and comes back) or interact (clickable and draggable).
+        "contact": { "type": "choice", "values": ["avoid", "interact"], "default": "interact" },
+        # The resting spot for target "anchor", per monitor: a map of
+        # monitor name (or "all") → anchor block. A monitor's block fills
+        # what it leaves out from "all", then from the defaults below; a
+        # monitor with no block uses "all". Edge picks the side of the
         # screen, alignment slides along that side, margin keeps a gap from
-        # the screen's edges. drop: what a drop does — go back to the anchor
-        # (snapBack), or make the nearest anchor spot on the drop screen the
-        # new (runtime-only) anchor (reanchor). A reanchor drop is kept across
-        # state switches (used by states whose drop is reanchor) until a reload.
+        # the screen's edges. drop: what a drop on this monitor does — go
+        # back (snapBack: home, even from another monitor), or make the
+        # nearest anchor spot on this monitor its new (runtime-only) anchor
+        # (reanchor). A reanchor drop is kept per monitor across state
+        # switches (used by states whose drop there is reanchor) until a reload.
         "anchor": {
-          "type": "object",
-          "fields": {
-            "edge": { "type": "choice", "values": ["top", "bottom", "left", "right"], "default": "bottom" },
-            "alignment": { "type": "choice", "values": ["start", "center", "end"], "default": "center" },
-            "margin": { "type": "number", "default": 20, "min": 0 },
-            "drop": { "type": "choice", "values": ["snapBack", "reanchor"], "default": "snapBack" }
+          "type": "map",
+          "default": {},
+          "entry": {
+            "type": "object",
+            "fields": {
+              "edge": { "type": "choice", "values": ["top", "bottom", "left", "right"], "default": "bottom" },
+              "alignment": { "type": "choice", "values": ["start", "center", "end"], "default": "center" },
+              "margin": { "type": "number", "default": 20, "min": 0 },
+              "drop": { "type": "choice", "values": ["snapBack", "reanchor"], "default": "snapBack" }
+            }
           }
         },
 
@@ -143,7 +156,22 @@
           "right": { "type": "string", "default": "" },
           "doubleLeft": { "type": "string", "default": "" },
           "doubleMiddle": { "type": "string", "default": "" },
-          "doubleRight": { "type": "string", "default": "" } } } } }
+          "doubleRight": { "type": "string", "default": "" } } },
+        # Overflow flock: the state's pages fly around Nino as their own
+        # cards, like boids; Nino itself becomes the flock's leader, an empty
+        # card. gap: px kept between pages (and the leader). speed: a page's
+        # top speed, px per second. clicks: the leader's own (the pages use
+        # the state's "clicks"), same gestures.
+        "flock": { "type": "object", "fields": {
+          "gap": { "type": "number", "default": 12, "min": 0 },
+          "speed": { "type": "number", "default": 1500, "min": 1 },
+          "clicks": { "type": "object", "fields": {
+            "left": { "type": "string", "default": "" },
+            "middle": { "type": "string", "default": "" },
+            "right": { "type": "string", "default": "" },
+            "doubleLeft": { "type": "string", "default": "" },
+            "doubleMiddle": { "type": "string", "default": "" },
+            "doubleRight": { "type": "string", "default": "" } } } } } } }
     },
 
     # Context cards: a module's control panel, opened by right-clicking one

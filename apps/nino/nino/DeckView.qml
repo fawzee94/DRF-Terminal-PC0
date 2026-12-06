@@ -96,7 +96,7 @@ Scope {
             // alone (author, 2026-12-01)...
             QtObject {
                 id: spreadBody
-                readonly property var stateConfig: ({ clicks: { left: "", middle: "", right: "", doubleLeft: "", doubleMiddle: "", doubleRight: "" } })
+                readonly property var clicks: ({ left: "", middle: "", right: "", doubleLeft: "", doubleMiddle: "", doubleRight: "" })
                 function tapAt(gesture, x, y) {
                     const card = root.cardAt(cards, x, y);
                     return card !== null && card.tapAt(gesture, x - card.x, y - card.y);

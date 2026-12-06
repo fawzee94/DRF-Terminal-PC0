@@ -21,6 +21,8 @@ Item {
     required property var cards
     // The deck view — opened and closed by name-less toggle...
     required property var deckView
+    // The flock — folded and let out by toggle...
+    required property var flockView
 
     IpcHandler {
         target: "shell"
@@ -67,6 +69,9 @@ Item {
 
         // Spread the deck state's cards over the screen, or put them away...
         function toggleDeckView(): void { root.deckView.toggle(); }
+
+        // A flock state's pages: fly into Nino, or back out...
+        function toggleFold(): void { root.flockView.toggleFold(); }
 
         // Hide Nino's card (close cue, click-through, still running) or show it...
         function toggleHidden(): void { root.cues.toggleHidden(); }

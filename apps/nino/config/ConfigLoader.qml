@@ -17,6 +17,8 @@ Singleton {
     // What the last read found wrong, one line each ([] = all fine). A
     // new list on every read, so every read notifies...
     property var problems: []
+    // The where-Nino-sits switches a state may force...
+    readonly property var switchFields: ["target", "screen", "contact"]
     // A reload() is waiting for its read to finish...
     property bool reloading: false
 
@@ -84,7 +86,11 @@ Singleton {
             report(found.concat(["config has no states — keeping previous config"]));
             return;
         }
-        data = validated;
+        // Plus the where-Nino-sits switches: shared values and per-state forced ones...
+        data = Object.assign({}, validated, {
+            sharedSwitches: sharedSwitches(parsed.stateDefaults),
+            forcedSwitches: forcedSwitches(parsed.states, validated.states)
+        });
         report(found);
     }
 
@@ -110,8 +116,48 @@ Singleton {
         const states = parsed.states;
         if (typeof states !== "object" || states === null) return parsed;
         const filled = {};
-        for (const name of Object.keys(states)) filled[name] = ConfigTools.merge(parsed.stateDefaults || {}, states[name]);
+        for (const name of Object.keys(states)) filled[name] = withAnchorAll(ConfigTools.merge(parsed.stateDefaults || {}, states[name]));
         return Object.assign({}, parsed, { states: filled });
+    }
+
+    // A state whose anchor monitors are each filled from "all" (and an
+    // empty "all" added if missing), before validation — so the schema's
+    // defaults only fill what neither sets. New objects; input untouched...
+    function withAnchorAll(state) {
+        const anchor = state && state.anchor;
+        if (typeof anchor !== "object" || anchor === null || Array.isArray(anchor)) return state;
+        const all = anchor.all || {};
+        const filled = { all: all };
+        for (const monitor of Object.keys(anchor)) if (monitor !== "all") filled[monitor] = ConfigTools.merge(all, anchor[monitor]);
+        return Object.assign({}, state, { anchor: filled });
+    }
+
+    // The three switches every state doesn't set itself shares: from
+    // stateDefaults, checked against the state schema. Its warnings are
+    // dropped — the states it fills already reported them...
+    function sharedSwitches(defaults) {
+        const fields = schema.fields.states.entry.fields;
+        const raw = defaults || {};
+        const shared = {};
+        ConfigTools.captureWarnings(() => {
+            for (const field of switchFields) shared[field] = ConfigTools.validate(fields[field], raw[field], field);
+        });
+        return shared;
+    }
+
+    // Per state, the switches its own block sets, with their checked
+    // values: { mini: { target: "cursor" }, ... }...
+    function forcedSwitches(rawStates, validStates) {
+        const forced = {};
+        for (const name of Object.keys(validStates)) {
+            const own = rawStates[name];
+            forced[name] = {};
+            // ponytail: a state given as a split-file name forces nothing; read the file if that's ever needed
+            if (typeof own !== "object" || own === null) continue;
+            for (const field of switchFields)
+                if (field in own) forced[name][field] = validStates[name][field];
+        }
+        return forced;
     }
 
     // The public trigger — called by IPC, and only by IPC...

@@ -8,7 +8,8 @@
 // the node self-check (lore.md L39).
 
 // Nino's spot: { x, y, screen }.
-// state: { target, screen, contact, anchor, home, homeScreen, fixedScreen, cursorDistance }
+// state: { target, screen, contact, anchors, reanchored, home, homeScreen, fixedScreen, cursorDistance }
+//   anchors: monitor name or "all" → anchor block; reanchored: monitor name → dropped spot
 // world: { cursor (or null), centre (where Nino is heading), size, screens }
 // maths: { ScreenSpace, FollowMath }
 function spotFor(state, world, maths) {
@@ -27,7 +28,7 @@ function monitorFor(state, world, maths) {
 
 // Step 2: where Nino rests on that monitor...
 function baseSpot(state, world, monitor, maths) {
-    if (state.target === "anchor") return maths.ScreenSpace.anchorPoint(monitor, state.anchor, world.size);
+    if (state.target === "anchor") return maths.ScreenSpace.anchorPoint(monitor, anchorFor(state.anchors, state.reanchored, monitor.name), world.size);
     if (state.target === "free") return maths.FollowMath.onScreen(freeSpot(state, monitor), world.size, monitor);
     // Cursor target: avoid is keepClear, interact is leash...
     if (!world.cursor) return maths.FollowMath.onScreen(world.centre, world.size, monitor);
@@ -38,6 +39,14 @@ function baseSpot(state, world, monitor, maths) {
         angle: state.cursorDistance.angle
     };
     return maths.FollowMath.followTarget(world.cursor, world.centre, world.size, monitor, settings);
+}
+
+// The anchor block for a monitor: its own block, else "all" — or, if
+// that block re-anchors and a drop picked a spot on this monitor, that spot...
+function anchorFor(anchors, reanchored, monitorName) {
+    const own = anchors[monitorName] || anchors.all;
+    const dropped = reanchored[monitorName];
+    return own.drop === "reanchor" && dropped ? dropped : own;
 }
 
 // The home on this monitor: as is on its own monitor, the same
@@ -80,6 +89,27 @@ function summoned(state, cursor, cursorScreen) {
     };
 }
 
+// The switches in force, per field: a field the state forces is this
+// visit's change, else the forced value; any other is the shared value
+// (a visit change left from another state never counts here).
+// shared: { target, screen, contact }; forced, visit: only the fields they hold...
+function switchesNow(shared, forced, visit) {
+    const now = {};
+    for (const field of Object.keys(shared))
+        now[field] = !(field in forced) ? shared[field] : field in visit ? visit[field] : forced[field];
+    return now;
+}
+
+// One switch set (IPC, summon): a field the state forces changes only for
+// this visit, any other changes the shared value. New { shared, visit };
+// the inputs are untouched...
+function setSwitch(layers, forced, field, value) {
+    const change = {};
+    change[field] = value;
+    if (field in forced) return { shared: layers.shared, visit: Object.assign({}, layers.visit, change) };
+    return { shared: Object.assign({}, layers.shared, change), visit: layers.visit };
+}
+
 // Where a new context card goes (its centre): beside Nino, `gap` px
 // apart — on the right if the card fits whole on the monitor there, else
 // on the left — centred on Nino's height, then slid fully on screen.
@@ -114,7 +144,7 @@ function cornerStack(corner, margin, sizes, monitor, gap) {
 
 // Guarded the way lore.md L39 asks: `module` does not exist in QML...
 if (typeof module !== "undefined") {
-    module.exports = { spotFor, summoned, besideSpot, cornerStack };
+    module.exports = { spotFor, anchorFor, summoned, switchesNow, setSwitch, besideSpot, cornerStack };
 }
 
 // Throw-on-mismatch check (lore.md L38: console.assert is silent)...
@@ -138,7 +168,7 @@ function runSelfCheck() {
     // A state with these switches, fixed on B, everything else plain...
     const state = (target, screen, contact, extra) => Object.assign({
         target: target, screen: screen, contact: contact,
-        anchor: { edge: "bottom", alignment: "center", margin: 20 },
+        anchors: { all: { edge: "bottom", alignment: "center", margin: 20, drop: "snapBack" } }, reanchored: {},
         home: null, homeScreen: null, fixedScreen: B, cursorDistance: cursorDistance
     }, extra || {});
     const world = (cursor, centre) => ({ cursor: cursor, centre: centre || { x: 1800, y: 450 }, size: size, screens: screens });
@@ -165,6 +195,20 @@ function runSelfCheck() {
     assertEqual(spot(state("cursor", "cursor", "avoid"), world({ x: 1500, y: 400 }, { x: 1700, y: 400 })),
         { x: keepClear.x, y: keepClear.y, screen: "B" }, "cursor, avoid: keepClear");
 
+    // Anchor per monitor: B's own block on B, "all" on A...
+    const perMonitor = { anchors: { all: { edge: "bottom", alignment: "center", margin: 20, drop: "snapBack" },
+                                    B: { edge: "top", alignment: "center", margin: 20, drop: "reanchor" } } };
+    assertEqual(spot(state("anchor", "fixed", "interact", perMonitor), world(null)),
+        { x: 1800, y: 70, screen: "B" }, "anchor per monitor: B's own block (top)");
+    assertEqual(spot(state("anchor", "cursor", "interact", perMonitor), world({ x: 500, y: 600 })),
+        { x: 500, y: 930, screen: "A" }, "anchor per monitor: A has none, uses all (bottom)");
+    // A dropped spot counts only on its monitor, and only where that monitor re-anchors...
+    const leftOfB = { edge: "left", alignment: "start", margin: 20, drop: "reanchor" };
+    const withDrops = Object.assign({}, perMonitor, { reanchored: { B: leftOfB, A: leftOfB } });
+    assertEqual(anchorFor(withDrops.anchors, withDrops.reanchored, "B"), leftOfB, "reanchor: B uses its dropped spot");
+    assertEqual(anchorFor(withDrops.anchors, withDrops.reanchored, "A").edge, "bottom", "reanchor: A snaps back, its drop ignored");
+    assertEqual(anchorFor(withDrops.anchors, {}, "C").edge, "bottom", "anchor: unknown monitor uses all");
+
     // Avoid around an anchor: near → out of the way, whole on B...
     const dodged = spotFor(state("anchor", "fixed", "avoid"), world({ x: 1800, y: 760 }, { x: 1800, y: 830 }), maths);
     assertEqual(maths.FollowMath.gap({ x: 1800, y: 760 }, dodged, size) >= 39.5, true, "avoid: dodged clear of the cursor");
@@ -189,6 +233,26 @@ function runSelfCheck() {
     assertEqual([s2.target, s2.contact, s2.home, s2.fixedScreen.name], ["cursor", "interact", null, "B"], "summon: cursor target stays, cursor screen unchanged");
     const s3 = summoned(state("free", "cursor", "interact", { home: { x: 1300, y: 400 }, homeScreen: B }), cursorA, A);
     assertEqual([s3.target, s3.home, s3.homeScreen.name, s3.fixedScreen.name], ["free", cursorA, "A", "B"], "summon: free re-homed, cursor screen keeps fixed");
+    // Switches per state: 1 and 2 use the shared target, 3 forces anchor.
+    // Leaving a state empties the visit layer...
+    const forced = { one: {}, two: {}, three: { target: "anchor" } };
+    const target = (layers, name) => switchesNow(layers.shared, forced[name], layers.visit).target;
+    let layers = { shared: { target: "cursor", screen: "fixed", contact: "interact" }, visit: {} };
+    assertEqual(target(layers, "one"), "cursor", "switches: state 1 uses the shared target");
+    layers = setSwitch(layers, forced.one, "target", "free");
+    assertEqual(target(layers, "one"), "free", "switches: IPC in 1 changes the shared target");
+    assertEqual(target(layers, "three"), "anchor", "switches: 3 forces anchor");
+    assertEqual(target(layers, "two"), "free", "switches: back in 2, the shared target");
+    // In 3, an IPC target lasts the visit; contact (not forced) is shared...
+    const sharedBefore = JSON.stringify(layers.shared);
+    const inThree = setSwitch(setSwitch(layers, forced.three, "target", "free"), forced.three, "contact", "avoid");
+    assertEqual(target(inThree, "three"), "free", "switches: IPC in 3 holds for the visit");
+    assertEqual(JSON.stringify(layers.shared), sharedBefore, "switches: inputs untouched");
+    const left = { shared: inThree.shared, visit: {} };
+    assertEqual(target(left, "three"), "anchor", "switches: back in 3, anchor again");
+    assertEqual(switchesNow(left.shared, forced.one, {}), { target: "free", screen: "fixed", contact: "avoid" }, "switches: contact changed in 3 is shared");
+    assertEqual(target(inThree, "one"), "free", "switches: a visit change from 3 doesn't leak into 1");
+
     // A new context card: beside Nino, right if it fits whole, else left;
     // centred on Nino's height, kept on screen...
     const card = { width: 120, height: 197 };

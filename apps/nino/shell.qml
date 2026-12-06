@@ -19,7 +19,7 @@ ShellRoot {
         // "overlay" (over everything) to layer-shell (lore.md L57). Overlay:
         // never hidden behind a scratchpad. See docs/open_items.md.
         layer: WlrLayer.Overlay
-        item: Body { moduleServices: ninoServices }
+        item: Body { id: ninoBody; moduleServices: ninoServices }
         // How Nino travels to a new spot (animations.follow): always Glide.js, with
         // settings from the menu ("none" = infinite speed, a jump)...
         chaseStep: (pos, target, velocity, dt, s) =>
@@ -46,6 +46,7 @@ ShellRoot {
     PositionState {
         id: ninoPosition
         surface: ninoSurface
+        stateName: ninoBody.shownState
         // Hidden: no cursor polling...
         paused: ninoCues.hidden
     }
@@ -111,6 +112,18 @@ ShellRoot {
         contextCards: contextCards
     }
 
+    // The flock: a flock state's pages flying around Nino, its leader...
+    FlockView {
+        id: flockView
+        ninoSurface: ninoSurface
+        moduleServices: ninoServices
+        stateConfig: ninoBody.stateConfig
+        ninoPosition: ninoPosition
+        contextCards: contextCards
+        leaderHovered: ninoBody.hovered
+        hidden: ninoCues.hidden
+    }
+
     // A critical notification whenever reading the config found problems...
     ConfigAlert {}
 
@@ -126,6 +139,6 @@ ShellRoot {
     }
 
     // `qs ipc call shell reloadConfig` / `moveTo x y` / `setTarget name` /
-    // `setScreen name` / `setContact name` / `setState name` / `toggleCard module` / `toggleDeckView` / `toggleHidden` / `quit`...
-    ShellIpc { surface: ninoSurface; placement: ninoPosition; cues: ninoCues; cards: contextCards; deckView: deckView }
+    // `setScreen name` / `setContact name` / `setState name` / `toggleCard module` / `toggleDeckView` / `toggleFold` / `toggleHidden` / `quit`...
+    ShellIpc { surface: ninoSurface; placement: ninoPosition; cues: ninoCues; cards: contextCards; deckView: deckView; flockView: flockView }
 }

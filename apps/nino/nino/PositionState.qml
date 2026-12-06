@@ -20,19 +20,29 @@ QtObject {
     // moveTo()/glideTo(), and its item read for Nino's size...
     required property var surface
 
-    // The three switches. Each starts from config; setting one (IPC)
-    // replaces the config link for good, so a reload won't undo it...
-    property string target: ConfigLoader.data.target
-    property string screen: ConfigLoader.data.screen
-    property string contact: ConfigLoader.data.contact
+    // The three switches in force (Placement.switchesNow): the shown
+    // state's forced ones, else the shared ones. Changed only through
+    // setTarget / setScreen / setContact, a summon, a state switch or a
+    // reload...
+    readonly property string target: switches.target
+    readonly property string screen: switches.screen
+    readonly property string contact: switches.contact
+    // The two layers: shared (from stateDefaults, IPC changes it) and this
+    // visit's changes to fields the state forces, tagged with the state
+    // they were made in. Reset by a reload...
+    property var layers: ({ shared: ConfigLoader.data.sharedSwitches, visit: {}, visitState: "" })
+    // The shown state (handed in: Body's shownState)...
+    property string stateName: ""
+    // Read straight from stateName, not through in-between properties: on a
+    // state switch those can still hold the old state's values for a moment,
+    // and Nino would glide toward them...
+    readonly property var switches: Placement.switchesNow(layers.shared, forcedHere(),
+        layers.visitState === stateName ? layers.visit : {})
     // The shown state's settings (anchor, cursorDistance), from Nino's body...
     readonly property var stateConfig: surface.item.stateConfig
-    // The spot a reanchor drop picked — kept across state switches, cleared
-    // by a reload...
-    property var reanchored: null
-    // The anchor in use: the state's own, or the drop if this state
-    // re-anchors and there has been one...
-    readonly property var anchor: stateConfig.anchor.drop === "reanchor" && reanchored !== null ? reanchored : stateConfig.anchor
+    // The spots reanchor drops picked, per monitor name — kept across state
+    // switches, cleared by a reload. Placement.anchorFor decides when one counts...
+    property var reanchored: ({})
     // Where you left Nino (target free), and the monitor it was on...
     property var home: null
     property var homeScreen: null
@@ -67,17 +77,16 @@ QtObject {
     // A summon waiting for its one cursor reading (polling was off)...
     property bool summonPending: false
 
-    // A switch flipped: switching to free makes here the home, switching to
-    // fixed makes this monitor the fixed one — then go where it says...
+    // A switch changed: go where it says. Free with no home yet (a state
+    // switch can get here before any IPC did) makes here the home...
     onTargetChanged: {
-        if (target === "free") makeHome();
+        if (target === "free" && home === null) makeHome();
         update("switch");
     }
-    onScreenChanged: {
-        if (screen === "fixed") fixedScreen = surface.screen;
-        update("switch");
-    }
+    onScreenChanged: update("switch")
     onContactChanged: update("switch")
+    // Leaving a state drops its visit changes...
+    onStateNameChanged: layers = { shared: layers.shared, visit: {}, visitState: "" }
     onNeedsCursorChanged: syncPolling()
     // Shown again: placed afresh, so the first new reading puts Nino
     // straight at the cursor (a jump, like the launch) instead of a glide
@@ -132,11 +141,13 @@ QtObject {
         function onStateConfigChanged() { root.update("size"); }
     }
 
-    // A config reload drops any re-anchor, back to the states' own...
+    // A config reload drops any re-anchor, back to the states' own, and
+    // any switch changes, back to config's...
     property Connections configWatch: Connections {
         target: ConfigLoader
         function onDataChanged() {
-            root.reanchored = null;
+            root.reanchored = {};
+            root.layers = { shared: ConfigLoader.data.sharedSwitches, visit: {}, visitState: "" };
             root.update("reload");
         }
     }
@@ -165,27 +176,54 @@ QtObject {
     }
 
     // A drag just ended (only possible with contact interact). Free: the
-    // drop is the new home. Anchor: snap back, or re-anchor to the nearest
-    // spot on the drop monitor. Dropped on another monitor: that one
-    // becomes the fixed one — except a snapBack, which goes home...
+    // drop is the new home. Anchor: the drop monitor's own rule — snap
+    // back, or re-anchor to the nearest spot there (kept for that monitor).
+    // Dropped on another monitor: that one becomes the fixed one — except
+    // a snapBack, which goes home...
     function dropped() {
-        const snapBack = target === "anchor" && anchor.drop === "snapBack";
+        const here = stateConfig.anchor[surface.screen.name] || stateConfig.anchor.all;
+        const snapBack = target === "anchor" && here.drop === "snapBack";
         if (!snapBack) fixedScreen = surface.screen;
         if (target === "free") makeHome();
-        if (target === "anchor" && anchor.drop === "reanchor") reanchored = nearestAnchorToNino();
+        if (target === "anchor" && here.drop === "reanchor") keepDrop(surface.screen.name, nearestAnchorToNino(here));
         update("drop");
     }
 
+    // A new reanchored map with this monitor's spot set (never edit the old one)...
+    function keepDrop(monitorName, spot) {
+        const next = Object.assign({}, reanchored);
+        next[monitorName] = spot;
+        reanchored = next;
+    }
+
     // Switch target, screen or contact by name, refusing anything config
-    // wouldn't accept...
+    // wouldn't accept. Switching to free makes here the home, switching to
+    // fixed makes this monitor the fixed one (not on a state switch: those
+    // keep the old ones)...
     function setTarget(name) {
-        if (allowed("target", name)) target = name;
+        if (!allowed("target", name)) return;
+        if (name === "free" && target !== "free") makeHome();
+        put("target", name);
     }
     function setScreen(name) {
-        if (allowed("screen", name)) screen = name;
+        if (!allowed("screen", name)) return;
+        if (name === "fixed" && screen !== "fixed") fixedScreen = surface.screen;
+        put("screen", name);
     }
     function setContact(name) {
-        if (allowed("contact", name)) contact = name;
+        if (allowed("contact", name)) put("contact", name);
+    }
+
+    // Set one switch in the right layer (Placement.setSwitch)...
+    function put(field, value) {
+        const visit = layers.visitState === stateName ? layers.visit : {};
+        const next = Placement.setSwitch({ shared: layers.shared, visit: visit }, forcedHere(), field, value);
+        layers = { shared: next.shared, visit: next.visit, visitState: stateName };
+    }
+
+    // The switches the shown state forces...
+    function forcedHere() {
+        return ConfigLoader.data.forcedSwitches[stateName] || {};
     }
 
     // Call Nino under the cursor (see Placement.summoned). Polling off:
@@ -208,14 +246,14 @@ QtObject {
         finishSummon(cursor.lastReading);
     }
 
-    // Switches first — their change handlers re-home and move Nino — then
+    // Switches first — their change handlers move Nino — then
     // the summon's home and monitor, then the glide, which wins...
     function finishSummon(p) {
         const monitor = ScreenSpace.screenAt(Quickshell.screens, p.x, p.y);
         if (!monitor) return;
         const next = Placement.summoned(placementState(), p, monitor);
-        target = next.target;
-        contact = next.contact;
+        put("target", next.target);
+        put("contact", next.contact);
         home = next.home;
         homeScreen = next.homeScreen;
         fixedScreen = next.fixedScreen;
@@ -224,7 +262,7 @@ QtObject {
 
     // Step to the next target in config's targetCycle...
     function cycleTarget() {
-        const name = Cycle.step(ConfigLoader.data.targetCycle, target, ConfigLoader.schema.fields.target.values, "targetCycle");
+        const name = Cycle.step(ConfigLoader.data.targetCycle, target, ConfigLoader.schema.fields.states.entry.fields.target.values, "targetCycle");
         if (name !== "") setTarget(name);
     }
 
@@ -239,7 +277,7 @@ QtObject {
     // Is this one of the field's values? Warns with the list if not. The
     // allowed names live in schema.json, one source of truth...
     function allowed(field, name) {
-        const values = ConfigLoader.schema.fields[field].values;
+        const values = ConfigLoader.schema.fields.states.entry.fields[field].values;
         if (values.indexOf(name) !== -1) return true;
         console.warn(`[PositionState] "${name}" is not a ${field}: ${values.join(" | ")}`);
         return false;
@@ -248,7 +286,8 @@ QtObject {
     // Everything Placement needs to know about Nino's settings...
     function placementState() {
         return {
-            target: target, screen: screen, contact: contact, anchor: anchor,
+            target: target, screen: screen, contact: contact,
+            anchors: stateConfig.anchor, reanchored: reanchored,
             home: home, homeScreen: homeScreen, fixedScreen: fixedScreen,
             cursorDistance: stateConfig.cursorDistance
         };
@@ -271,8 +310,8 @@ QtObject {
     }
 
     // The anchor spot closest to Nino's current point, on its current
-    // screen, keeping the margin and drop setting...
-    function nearestAnchorToNino() {
+    // screen, keeping that screen's anchor margin and drop setting...
+    function nearestAnchorToNino(anchor) {
         const spot = ScreenSpace.nearestAnchor(surface.screen,
             { x: surface.globalX, y: surface.globalY },
             { width: surface.item.width, height: surface.item.height }, anchor.margin);
