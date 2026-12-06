@@ -50,7 +50,7 @@ in
     # Off on the laptop: fine-grained/experimental power management can
     # cause sleep/suspend problems on hybrid setups, kept disabled here
     # deliberately (unlike the desktop, which has it on).
-    powerManagement.enable = false;
+    powerManagement.enable = true;
     powerManagement.finegrained = false;
     open = false;
     nvidiaSettings = true;
