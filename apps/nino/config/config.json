@@ -17,7 +17,7 @@
   "stateDefaults": {
     # Where Nino sits: three independent switches (fields in schema.json).
     # A state that sets one forces it. IPC: setTarget, setScreen, setContact.
-    "target": "cursor",            # anchor | free | cursor
+    "target": "anchor",            # anchor | free | cursor
     "screen": "cursor",            # fixed | cursor
     "contact": "interact",            # avoid | interact
 
@@ -197,6 +197,7 @@
         { "module": "notes", "view": "icon", "size": [3, 4]},
         { "module": "clipboard", "view": "icon", "size": [3, 4]},
         { "module": "network", "view": "icon", "size": [3, 4]},
+        { "module": "idle", "view": "icon", "size": [3, 4] },
         { "module": "mango", "view": "windowIcon", "size": [3, 4] },
         { "module": "mango", "view": "layout", "size": [3, 4], "cycle": ["dwindle", "tile", "grid"] },
         
