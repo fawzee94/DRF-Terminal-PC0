@@ -1,13 +1,13 @@
 # Espanso base configuration options
 
 # Show a notification when Espanso starts or restarts
-show_notifications: false
+show_notifications: true
 
 # Toggle backspace behavior (deletes the trigger text after expansion)
 undo_backspace: true
 
 # Set key toggle (e.g., press ALT twice to pause/resume Espanso)
-toggle_key: ALT
+toggle_key: OFF
 
 # Reload config after edits
 auto_restart: true
