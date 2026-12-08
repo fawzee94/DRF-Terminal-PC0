@@ -20,6 +20,16 @@
     enable = true;
     package = espanso-wayland;
   };
+  # Boot race: espanso can start before mango's display exists and crash.
+  # Wait 2s between retries and allow 30 tries in 2 minutes, so it keeps
+  # trying until the display is up instead of giving up in under a second.
+  systemd.user.services.espanso = {
+    serviceConfig.RestartSec = 2;
+    unitConfig = {
+      StartLimitIntervalSec = 120;
+      StartLimitBurst = 30;
+    };
+  };
   # ---- Per-session daemons --------------------------------------------------
   # Idle, lock and the wallpaper are Nino's job (Quickshell), started from
   # assets/scripts/startup. xwayland-satellite was only in the laptop
