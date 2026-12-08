@@ -16,10 +16,10 @@
       "uses": ["notes"]
     }
   },
-  "card": { "file": "List.qml", "width": 200, "height": 300, "keyboard": true, "uses": ["notes"],
+  "card": { "file": "List.qml", "keyboard": true, "uses": ["notes"],
     "buttons": [{ "name": "add", "glyph": "+" }] },
   "cards": {
-    "note": { "file": "Note.qml", "width": 200, "height": 240, "keyboard": true, "uses": ["notes"] }
+    "note": { "file": "Note.qml", "keyboard": true, "uses": ["notes"] }
   },
   "options": {
     # Where the notes live ("~" is your home).

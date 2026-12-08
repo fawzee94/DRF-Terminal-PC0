@@ -31,6 +31,18 @@ QtObject {
     property bool launched: false
     // Hidden (IPC toggleHidden): on its way out or gone, still running...
     property bool hidden: false
+    // Covered (handed in: the deck view is open on Nino's screen): out of
+    // sight like hidden, but nothing else stops — it comes back by itself...
+    property bool covered: false
+    // Out of sight, for either reason...
+    readonly property bool away: hidden || covered
+    // Going away or coming back plays the close / launch style (not
+    // before the first launch, which plays its own)...
+    onAwayChanged: {
+        if (closing || !launched) return;
+        if (away) playAway();
+        else playBack();
+    }
     // The hide cue has finished: the body isn't drawn at all...
     property bool gone: false
 
@@ -131,12 +143,12 @@ QtObject {
         target: root.lifeChannel
         snapFirst: false
         // Hiding plays like closing, showing like launching...
-        readonly property bool outward: root.closing || root.hidden
+        readonly property bool outward: root.closing || root.away
         durationMs: AnimationStyles.durationMs(outward ? root.settings.close : root.settings.launch)
         curve: outward ? root.settings.close.curve : root.settings.launch.curve
         onFinished: {
             if (root.closing) root.closed();
-            else if (root.hidden) root.gone = true;
+            else if (root.away) root.gone = true;
         }
     }
 
@@ -210,8 +222,8 @@ QtObject {
     function playLaunch() {
         if (launched) return;
         launched = true;
-        // Hidden before the first launch: stay out — show() plays its own...
-        if (hidden) return;
+        // Away before the first launch: stay out — coming back plays its own...
+        if (away) return;
         life.to = restValues(AnimationStyles.recipe("launch", settings.launch.style));
     }
 
@@ -227,26 +239,34 @@ QtObject {
     function close() {
         if (closing) return;
         closing = true;
-        if (hidden) {
+        if (away) {
             closed();
             return;
         }
         life.to = awayValues(AnimationStyles.recipe("close", settings.close.style));
     }
 
-    // Play the close style without exiting; gone once it ends...
+    // Hidden: out of sight (playAway), still running...
     function hide() {
         if (hidden || closing) return;
         hidden = true;
+    }
+
+    // Shown again (playBack, unless still covered)...
+    function show() {
+        if (!hidden || closing) return;
+        hidden = false;
+    }
+
+    // Play the close style without exiting; gone once it ends...
+    function playAway() {
         life.to = awayValues(AnimationStyles.recipe("close", settings.close.style));
     }
 
     // Drawn again, playing the launch style from its start look — any
     // time, unlike the first launch. The channel starts from rest, so a
     // close style the launch style doesn't undo leaves nothing behind...
-    function show() {
-        if (!hidden || closing) return;
-        hidden = false;
+    function playBack() {
         gone = false;
         const recipe = AnimationStyles.recipe("launch", settings.launch.style);
         lifeChannel.scale = 1;

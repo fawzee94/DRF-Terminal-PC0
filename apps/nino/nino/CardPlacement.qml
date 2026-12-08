@@ -83,12 +83,17 @@ QtObject {
 
     // Put the card beside Nino (Placement.besideSpot), parked there...
     function spawnBeside(ninoCentre, ninoSize, ninoScreen) {
-        const spot = Placement.besideSpot({ centre: ninoCentre, size: ninoSize }, cardSize(), ninoScreen, 8, { FollowMath: FollowMath });
+        const spot = besideSpot(ninoCentre, ninoSize, ninoScreen);
         fixedScreen = ninoScreen;
         home = spot;
         homeScreen = ninoScreen;
         surface.moveTo(spot.x, spot.y);
         placed = true;
+    }
+
+    // The spot beside a box (centre, size) on `monitor`, for this card...
+    function besideSpot(centre, size, monitor) {
+        return Placement.besideSpot({ centre: centre, size: size }, cardSize(), monitor, 8, { FollowMath: FollowMath });
     }
 
     // A corner card's spot in its stack, parked there on `monitor`: put
@@ -113,6 +118,29 @@ QtObject {
         homeScreen = monitor;
         surface.moveTo(spot.x, spot.y);
         placed = true;
+    }
+
+    // Park the card at `spot` (global px) on `monitor`, gliding there...
+    function parkAt(spot, monitor) {
+        fixedScreen = monitor;
+        home = spot;
+        homeScreen = monitor;
+        target = "free";
+        update("park");
+    }
+
+    // Where the card sits now, to come back to with restore()...
+    function saved() {
+        return { target: target, home: home, homeScreen: homeScreen, fixedScreen: fixedScreen };
+    }
+
+    // Back to a saved() spot (parked there, or following again)...
+    function restore(spot) {
+        fixedScreen = spot.fixedScreen;
+        home = spot.home;
+        homeScreen = spot.homeScreen;
+        target = spot.target;
+        update("restore");
     }
 
     // ● pressed: parked → follow the cursor; following → park right where

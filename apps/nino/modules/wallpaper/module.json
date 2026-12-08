@@ -7,21 +7,21 @@
   # order, fit, sync, pause, current file) are kept in Quickshell's state
   # folder, wallpaper.json, and come back after a restart.
   # every: "30s", "15m", "2h"; "0" or "off" = never change on its own.
-  # glyph: a 1×1 icon, dimmed while paused. Left: next wallpaper on Nino's
-  # screen (every screen while synced), double left: a random one, middle:
-  # pause / resume. Right opens the card: screen tabs, the current
+  # glyph: a 1×1 icon, dimmed while paused. Right: next wallpaper on Nino's
+  # screen (every screen while synced), double right: a random one, middle:
+  # pause / resume. Left opens the card: screen tabs, the current
   # wallpaper, previous / next, and a row per setting (click to change;
   # the folder row opens a folder picker, the wheel steps "every").
   "services": { "wallpaper": "Service.qml" },
   "views": {
     "glyph": {
       "file": "Glyph.qml",
-      "taps": ["left", "doubleLeft", "middle"],
+      "taps": ["right", "doubleRight", "middle"],
       "size": [1, 1],
       "uses": ["wallpaper", "screen"]
     }
   },
-  "card": { "file": "Card.qml", "width": 160, "height": 240, "uses": ["wallpaper", "screen"] },
+  "card": { "file": "Card.qml", "uses": ["wallpaper", "screen"] },
   "options": {
     "folder": { "type": "string", "default": "" },
     "every": { "type": "string", "default": "15m" },

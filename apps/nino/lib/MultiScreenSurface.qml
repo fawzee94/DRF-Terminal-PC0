@@ -24,6 +24,18 @@ Scope {
     property string namespace: "quickshell"
     // Which layer-shell layer the windows sit on...
     property int layer: WlrLayer.Top
+
+    // Bring the windows to the top of their layer (LayerHop)...
+    function raise() {
+        hop.raise();
+    }
+
+    // The hop that raises them, drawn by the window holding the item...
+    property LayerHop hop: LayerHop {
+        home: root.layer
+        frames: root.item ? root.item.Window.window : null
+    }
+
     // Whether a left press + move on the item drags it...
     property bool draggable: true
     // How far (px, on screen) a left press must move to become a drag —
@@ -89,6 +101,8 @@ Scope {
     // A press let go without becoming a drag: "left", "middle" or "right",
     // at (x, y) on the item...
     signal clicked(string button, real x, real y)
+    // Any press on the item (any button), as it lands...
+    signal pressedOn()
     // The item popped onto another screen, coming in through this side
     // of it ("left", "right", "top", "bottom")...
     signal crossed(string side)
@@ -159,13 +173,25 @@ Scope {
                 root.dragEnded();
             }
 
+            // Sees every press, over everything in the window (a text
+            // field's too), without taking it: a passive watcher, the press
+            // goes on to whatever is under it...
+            Item {
+                anchors.fill: parent
+                z: 1000000
+                PointHandler {
+                    acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+                    onActiveChanged: if (active) root.pressedOn()
+                }
+            }
+
             screen: modelData
             // Cover the whole screen, ignoring space other panels reserve:
             // under a top bar the window starts lower and everything drawn
             // in it is shifted down (lore.md L80)...
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: root.namespace
-            WlrLayershell.layer: root.layer
+            WlrLayershell.layer: root.hop.layer
             WlrLayershell.keyboardFocus: root.keyboard && root.keyScreen === modelData
                 ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
             // Cover the whole screen, but see-through...

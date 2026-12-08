@@ -36,8 +36,8 @@ Item {
     // Nino hands over the clicks listed in module.json's "taps"...
     function tap(gesture) {
         if (wallpaper === null || wallpaper.state === null || ninoScreen === "") return;
-        if (gesture === "left") wallpaper.next(ninoScreen);
-        else if (gesture === "doubleLeft") wallpaper.random(ninoScreen);
+        if (gesture === "right") wallpaper.next(ninoScreen);
+        else if (gesture === "doubleRight") wallpaper.random(ninoScreen);
         else if (gesture === "middle") wallpaper.togglePause();
     }
 }

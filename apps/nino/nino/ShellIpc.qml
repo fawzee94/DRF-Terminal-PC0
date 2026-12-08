@@ -71,7 +71,11 @@ Item {
         function toggleDeckView(): void { root.deckView.toggle(); }
 
         // A flock state's pages: fly into Nino, or back out...
-        function toggleFold(): void { root.flockView.toggleFold(); }
+        // The deck view's cards while it's open, else the flock's...
+        function toggleFold(): void {
+            if (root.deckView.open) root.deckView.toggleFold();
+            else root.flockView.toggleFold();
+        }
 
         // Hide Nino's card (close cue, click-through, still running) or show it...
         function toggleHidden(): void { root.cues.toggleHidden(); }

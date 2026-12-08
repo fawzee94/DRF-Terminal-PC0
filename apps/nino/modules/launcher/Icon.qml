@@ -1,7 +1,7 @@
 import QtQuick
 
 // The launcher's icon on Nino: a magnifying glass. Nino opens the
-// launcher card on left click (module.json card "openOn").
+// launcher card on left click (every card's default opener).
 Item {
     id: root
 

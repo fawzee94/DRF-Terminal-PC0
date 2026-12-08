@@ -9,7 +9,7 @@ const contract = ["cells", "options", "theme", "index"];
 // Every gesture a view may list in its "taps"...
 const gestures = ["left", "middle", "right", "doubleLeft", "doubleMiddle", "doubleRight"];
 // The clicks that may open a module's card...
-const openers = ["right", "left"];
+const openers = ["left", "right"];
 // Card buttons Nino draws itself — a module's own can't take these names...
 const reservedButtons = ["close", "follow"];
 // Separator kinds, and the looks a row separator can have...
@@ -158,7 +158,7 @@ function usesOf(list, path) {
 
 // A module's context card from its module.json — { file, width, height,
 // keyboard, openOn, uses } — or null: none declared, or a bad one (one warning
-// naming the module). keyboard: false and openOn: "right" unless it says
+// naming the module). keyboard: false and openOn: "left" unless it says
 // otherwise; a bad one of those warns and takes its default...
 function cardOf(manifest, name) {
     if (manifest.card === undefined) return null;
@@ -180,20 +180,20 @@ function extraCardOf(manifest, name, kind) {
 }
 
 // A card's declaration → { file, width, height, fitHeight, keyboard, uses,
-// buttons, frameButtons, popup }, or null
-// with one warning when it lacks a file or a size above 0. `label` names
-// it in warnings ("card", "cards.note")...
+// buttons, frameButtons, popup }, or null with one warning when it lacks a
+// file or has a bad size. A missing width / height is 0: Nino's default
+// (config contextCards). `label` names it in warnings ("card", "cards.note")...
 function cardFrom(card, name, label) {
     const good = card !== null && typeof card === "object" && typeof card.file === "string" && card.file !== ""
-        && typeof card.width === "number" && card.width > 0 && heightOf(card) > 0;
+        && sizeOf(card.width) >= 0 && heightOf(card) >= 0;
     if (!good) {
-        console.warn(`[Modules] ${name}: "${label}" needs a "file", a "width" above 0 and a "height" above 0 (or "fit" with a "maxHeight" above 0), no card`);
+        console.warn(`[Modules] ${name}: "${label}" needs a "file"; an optional "width" / "height" must be above 0 (or "height": "fit" with a "maxHeight" above 0), no card`);
         return null;
     }
     const popup = cardFlag(card.popup, false, `${name} ${label}`, "popup");
     // A popup (a menu) takes the keyboard and has no ● ▼, whatever it says...
     // "height": "fit" — the card is as tall as its view, up to maxHeight...
-    return { file: card.file, width: card.width, height: heightOf(card), fitHeight: card.height === "fit",
+    return { file: card.file, width: sizeOf(card.width), height: heightOf(card), fitHeight: card.height === "fit",
         keyboard: popup || cardFlag(card.keyboard, false, `${name} ${label}`, "keyboard"), uses: usesOf(card.uses, `${name} ${label}`),
         buttons: buttonsOf(card.buttons, `${name} ${label}`),
         // Draw ● ▼ (popups don't)...
@@ -202,10 +202,15 @@ function cardFrom(card, name, label) {
 }
 
 // A card's height in px: its "height", or for "fit" its "maxHeight"
-// (the most it may grow to); 0 when neither is a number...
+// (the most it may grow to; required); 0 missing, -1 bad...
 function heightOf(card) {
-    const height = card.height === "fit" ? card.maxHeight : card.height;
-    return typeof height === "number" ? height : 0;
+    return card.height === "fit" ? sizeOf(card.maxHeight === undefined ? null : card.maxHeight) : sizeOf(card.height);
+}
+
+// A size in px: missing → 0 (the default), above 0 → itself, else -1 (bad)...
+function sizeOf(value) {
+    if (value === undefined) return 0;
+    return typeof value === "number" && value > 0 ? value : -1;
 }
 
 // A card's own buttons, drawn before ● ▼ — "buttons": [{ name, glyph }]
@@ -228,12 +233,12 @@ function cardFlag(value, fallback, path, field) {
     return fallback;
 }
 
-// A card's "openOn": "right" or "left"; anything else warns, "right"...
+// A card's "openOn": "left" or "right"; anything else warns, "left"...
 function cardOpener(value, name) {
-    if (value === undefined) return "right";
+    if (value === undefined) return "left";
     if (openers.indexOf(value) !== -1) return value;
-    console.warn(`[Modules] ${name}: card "openOn" must be ${openers.join(" or ")}, using "right"`);
-    return "right";
+    console.warn(`[Modules] ${name}: card "openOn" must be ${openers.join(" or ")}, using "left"`);
+    return "left";
 }
 
 // Does any state's modules list name this module? A module listed nowhere
@@ -442,20 +447,23 @@ function runSelfCheck() {
     // The contract: which handed-in properties a view forgot to declare...
     assertEqual(missingContract({ cells: 1, options: 1 }, contract),
         ["theme", "index"], "missing contract names");
-    // A module's card: good → itself, keyboard off and opened by right-click
+    // A module's card: good → itself, keyboard off and opened by left-click
     // unless it says otherwise; none or bad → null (bad warns once)...
-    const goodCard = { file: "Card.qml", width: 120, height: 197, fitHeight: false, keyboard: false, uses: [], buttons: [], frameButtons: true, popup: false, openOn: "right" };
+    const goodCard = { file: "Card.qml", width: 120, height: 197, fitHeight: false, keyboard: false, uses: [], buttons: [], frameButtons: true, popup: false, openOn: "left" };
     assertEqual(cardOf({ card: { file: "Card.qml", width: 120, height: 197 } }, "t"), goodCard, "card defaults");
-    const keyboardCard = { file: "Card.qml", width: 240, height: 320, fitHeight: false, keyboard: true, uses: [], buttons: [], frameButtons: true, popup: false, openOn: "left" };
-    assertEqual(cardOf({ card: keyboardCard }, "t"), keyboardCard, "keyboard card, left click");
+    const keyboardCard = { file: "Card.qml", width: 240, height: 320, fitHeight: false, keyboard: true, uses: [], buttons: [], frameButtons: true, popup: false, openOn: "right" };
+    assertEqual(cardOf({ card: keyboardCard }, "t"), keyboardCard, "keyboard card, right click");
     // A bad keyboard or openOn: one warning each, its default...
     warnings = captureWarnings(() => assertEqual(cardOf({ card: Object.assign({}, goodCard, { openOn: "middle", keyboard: "yes" }) }, "t"),
         goodCard, "bad keyboard / openOn"));
     if (warnings.length !== 2) throw new Error("bad keyboard / openOn: one warning each");
     assertEqual(cardOf({}, "t"), null, "no card");
+    // No size → 0 each (the config default fills it); only height given...
+    assertEqual([cardOf({ card: { file: "C.qml" } }, "t").width, cardOf({ card: { file: "C.qml" } }, "t").height], [0, 0], "card no size");
+    assertEqual([cardOf({ card: { file: "C.qml", height: 300 } }, "t").width, cardOf({ card: { file: "C.qml", height: 300 } }, "t").height], [0, 300], "card height only");
     // Other card kinds: the declared one, defaults filled; missing or bad
     // → null, one warning...
-    const extras = { cards: { note: { file: "Note.qml", width: 200, height: 240, keyboard: true, uses: ["notes"] }, bad: { file: "B.qml" } } };
+    const extras = { cards: { note: { file: "Note.qml", width: 200, height: 240, keyboard: true, uses: ["notes"] }, bad: { file: "B.qml", width: "wide" } } };
     assertEqual(extraCardOf(extras, "t", "note"), { file: "Note.qml", width: 200, height: 240, fitHeight: false, keyboard: true, uses: ["notes"], buttons: [], frameButtons: true, popup: false }, "extra card");
     // Popups: no ● ▼; a bad flag warns and takes its default...
     const popup = extraCardOf({ cards: { popup: { file: "P.qml", width: 220, height: 90, frameButtons: false } } }, "t", "popup");
@@ -482,17 +490,17 @@ function runSelfCheck() {
     if (warnings.length !== 1) throw new Error("bad buttons: one warning");
     warnings = captureWarnings(() => assertEqual(cardOf({ card: { file: "", width: 120, height: 197 } }, "t"), null, "bad card"));
     if (warnings.length !== 1) throw new Error("bad card: one warning");
-    // A left-opened card takes left: a "left" tap is dropped, warned...
-    const leftCard = { views: { v: { file: "V.qml", size: [1, 1], taps: ["left", "right"] } }, card: keyboardCard };
-    warnings = captureWarnings(() => assertEqual(resolve({ module: "t", view: "v" }, 0, leftCard).taps, ["right"], "card takes left"));
-    if (warnings.length !== 1) throw new Error("card takes left: one warning");
-    // With a card, right-click is the card's: a "right" tap is dropped, warned...
+    // A right-opened card takes right: a "right" tap is dropped, warned...
+    const rightCard = { views: { v: { file: "V.qml", size: [1, 1], taps: ["left", "right"] } }, card: keyboardCard };
+    warnings = captureWarnings(() => assertEqual(resolve({ module: "t", view: "v" }, 0, rightCard).taps, ["left"], "card takes right"));
+    if (warnings.length !== 1) throw new Error("card takes right: one warning");
+    // With a card, left-click is the card's: a "left" tap is dropped, warned...
     const withCard = { views: { v: { file: "V.qml", size: [1, 1], taps: ["left", "right"] } }, card: goodCard };
     warnings = captureWarnings(() => {
         const entry = resolve({ module: "t", view: "v" }, 0, withCard);
-        assertEqual([entry.taps, entry.card], [["left"], goodCard], "card takes right");
+        assertEqual([entry.taps, entry.card], [["right"], goodCard], "card takes left");
     });
-    if (warnings.length !== 1 || warnings[0].indexOf("modules[0]") === -1) throw new Error("card takes right: one warning naming modules[0]");
+    if (warnings.length !== 1 || warnings[0].indexOf("modules[0]") === -1) throw new Error("card takes left: one warning naming modules[0]");
     // Listed in any state's modules — even one too small to show it...
     const states = { mini: { modules: [{ module: "launcher", view: "icon" }] }, full: { modules: [] }, odd: {} };
     assertEqual([listedIn(states, "launcher"), listedIn(states, "audio"), listedIn({}, "launcher")], [true, false, false], "listed in");

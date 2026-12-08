@@ -26,8 +26,9 @@ ShellRoot {
             Glide.glideStep(pos, target, velocity, dt, s.speed, s.easeMs, s.catchUp)
         chaseSettings: AnimationStyles.followSettings(ConfigLoader.data.animations.follow)
         // Avoid means never in the way: clicks pass through Nino even when
-        // a fast move briefly slides it under the cursor. Hidden: likewise...
-        clickThrough: ninoPosition.contact === "avoid" || ninoCues.hidden
+        // a fast move briefly slides it under the cursor. Hidden or
+        // covered by the deck view: likewise...
+        clickThrough: ninoPosition.contact === "avoid" || ninoCues.away
         // Screen crossing (animations.screenCross): held at monitor edges,
         // popping over once dragged or followed far enough past...
         edgeHold: ConfigLoader.data.animations.screenCross.style !== "none"
@@ -40,6 +41,14 @@ ShellRoot {
         onDragEnded: ninoPosition.dropped()
         // The system's drag distance: less movement than this is a click...
         dragThreshold: Qt.styleHints.startDragDistance
+        // Pressed: brought above any card covering it...
+        onPressedOn: stacking.raise(ninoSurface)
+    }
+
+    // Which of Nino and its cards is on top (all share one layer)...
+    Stacking {
+        id: stacking
+        Component.onCompleted: opened(ninoSurface)
     }
 
     // Target, screen and contact: where Nino sits — moves Nino via the surface...
@@ -84,11 +93,14 @@ ShellRoot {
         body: ninoSurface.item
         placement: ninoPosition
         surface: ninoSurface
+        // Out of sight on the deck view's screen while it's open; it keeps
+        // moving, so on another screen it shows...
+        covered: deckView.open && ninoSurface.screen === deckView.screen
         onClosed: shellExit.exit()
     }
 
     // Clicks on Nino: to the module under them, else the config's command...
-    // A view's card-opening click (right, or the card's openOn) toggles its card...
+    // A view's card-opening click (left, or the card's openOn) toggles its card...
     ClickRouting {
         surface: ninoSurface
         body: ninoSurface.item
@@ -102,6 +114,7 @@ ShellRoot {
         ninoPosition: ninoPosition
         theme: ninoSurface.item.theme
         moduleServices: ninoServices
+        stacking: stacking
     }
 
     // The deck view: the deck state's cards spread over Nino's screen...
@@ -110,6 +123,8 @@ ShellRoot {
         ninoSurface: ninoSurface
         moduleServices: ninoServices
         contextCards: contextCards
+        // Opening covers everything: nothing's known to be on top...
+        onOpenChanged: if (open) stacking.forget()
     }
 
     // The flock: a flock state's pages flying around Nino, its leader...
@@ -121,7 +136,8 @@ ShellRoot {
         ninoPosition: ninoPosition
         contextCards: contextCards
         leaderHovered: ninoBody.hovered
-        hidden: ninoCues.hidden
+        // Nino out of sight (hidden, or covered by the deck view): folded...
+        hidden: ninoCues.away
     }
 
     // A critical notification whenever reading the config found problems...

@@ -17,7 +17,7 @@
       "size": [1, 1]
     }
   },
-  "card": { "file": "Card.qml", "width": 180, "height": 293, "keyboard": true, "uses": ["history"] },
+  "card": { "file": "Card.qml", "keyboard": true, "uses": ["history"] },
   "options": {
     # The icon view's glyph. Default: Nerd Font clipboard.
     "glyph": { "type": "string", "default": "󰅌" }

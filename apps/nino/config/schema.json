@@ -174,11 +174,15 @@
             "doubleRight": { "type": "string", "default": "" } } } } } } }
     },
 
-    # Context cards: a module's control panel, opened by right-clicking one
-    # of its views, in its own window beside Nino (size from the module).
+    # Context cards: a module's control panel, opened by left-clicking one
+    # of its views, in its own window beside Nino. `width` / `height`: every
+    # card's size in px (a real tarot card, 7:12) unless its module.json
+    # gives one.
     # Same tarot look as Nino: `radius`, and a frame like a state's, with
     # the buttons (● follow/park, ▼ close, buttonSize px) in its bottom gap.
     "contextCards": { "type": "object", "fields": {
+      "width": { "type": "number", "default": 220, "min": 1 },
+      "height": { "type": "number", "default": 378, "min": 1 },
       "radius": { "type": "number", "default": 8, "min": 0 },
       "frame": { "type": "object", "fields": {
         "inset": { "type": "number", "default": 3, "min": 0 },
@@ -193,11 +197,22 @@
         "angle": { "type": "number", "default": 135, "min": 0 } } } } },
 
     # Deck view (IPC toggleDeckView): every deck card of `state` (a name
-    # in "states") spread over the dimmed screen at once, `gap` px apart
-    # and from the screen's edges. Empty state = no deck view.
+    # in "states") around a leader card in the middle of the dimmed screen,
+    # `gap` px apart and from the screen's edges. Empty state = no deck
+    # view. layout: rings (circles round the leader), spiral, or rows (a
+    # grid with the leader in the middle).
+    # clicks: the leader's, shell commands per gesture ("" = nothing).
     "deckView": { "type": "object", "fields": {
       "state": { "type": "string", "default": "" },
-      "gap": { "type": "number", "default": 24, "min": 0 } } },
+      "gap": { "type": "number", "default": 24, "min": 0 },
+      "layout": { "type": "choice", "values": ["rings", "spiral", "rows"], "default": "rings" },
+      "clicks": { "type": "object", "fields": {
+        "left": { "type": "string", "default": "" },
+        "middle": { "type": "string", "default": "" },
+        "right": { "type": "string", "default": "" },
+        "doubleLeft": { "type": "string", "default": "" },
+        "doubleMiddle": { "type": "string", "default": "" },
+        "doubleRight": { "type": "string", "default": "" } } } } },
 
     # How Nino animates, per animated thing: which style from its menu
     # ("none" = instant / no cue), how long, and Qt's easing curve name in

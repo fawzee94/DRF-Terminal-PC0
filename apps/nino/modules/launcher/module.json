@@ -16,7 +16,7 @@
       "size": [1, 1]
     }
   },
-  "card": { "file": "Card.qml", "width": 180, "height": 293, "keyboard": true, "openOn": "left" },
+  "card": { "file": "Card.qml", "keyboard": true },
   "options": {
     # The icon view's glyph. Default: Nerd Font magnifying glass.
     "glyph": { "type": "string", "default": "" }

@@ -23,7 +23,7 @@
       "uses": ["notifications"]
     }
   },
-  "card": { "file": "History.qml", "width": 236, "height": 340, "uses": ["notifications"],
+  "card": { "file": "History.qml", "uses": ["notifications"],
     "buttons": [{ "name": "clear", "glyph": "󰍟" }, { "name": "dnd", "glyph": "󰂛" }] },
   "cards": {
     "popup": { "file": "Popup.qml", "width": 220, "height": 90, "frameButtons": false,

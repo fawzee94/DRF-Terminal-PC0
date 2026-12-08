@@ -37,6 +37,8 @@ Scope {
     // reader, contact), and the theme views get — all handed in...
     required property var ninoSurface
     required property var ninoPosition
+    // Which window is on top (Nino's and the cards'), handed in...
+    required property var stacking
     required property var theme
     // The card's uses and its module's services (JSON text, from the
     // ListModel), and the module services that hold them...
@@ -75,6 +77,8 @@ Scope {
     // Spawned parked, beside where Nino is heading, or at a "centre" spot
     // worked out before the card was made (from: its point and screen)...
     Component.onCompleted: {
+        // A new window draws above the rest...
+        stacking.opened(surface);
         if (placeJson !== "null") return;
         if (spot === "centre") {
             placement.spawnAt({ x: fromX, y: fromY }, screenNamed(fromScreen));
@@ -130,6 +134,8 @@ Scope {
         pointer: placement.screen === "cursor" ? placement.freshCursor : null
         dragThreshold: root.ninoSurface.dragThreshold
         onDragEnded: placement.dropped()
+        // Pressed: brought above whatever covers it...
+        onPressedOn: root.stacking.raise(surface)
         onClicked: (button, x, y) => root.clickedAt(button, x, y)
     }
 
@@ -157,6 +163,31 @@ Scope {
     // the first time it's put there, then it glides to each new spot...
     function stackAt(spot, monitor) {
         placement.stackAt(spot, monitor);
+    }
+
+    // Lent to another owner (the deck view): where it sat and who held it
+    // before, to go back to — null when not lent...
+    property var lent: null
+
+    // Lent: glide to `spot` (centre, global px) on `monitor`, parked there,
+    // keeping where it was and its owner then...
+    function lendTo(spot, monitor) {
+        lent = { spot: placement.saved(), owner: owner };
+        placement.parkAt(spot, monitor);
+        // Older than the deck view's window: brought above it...
+        stacking.raise(surface);
+    }
+
+    // Lent beside a box (from: centre, size, screen name — as box() gives)...
+    function lendBeside(from) {
+        const monitor = screenNamed(from.screen);
+        lendTo(placement.besideSpot({ x: from.x, y: from.y }, { width: from.width, height: from.height }, monitor), monitor);
+    }
+
+    // Given back: to where it sat before being lent...
+    function giveBack() {
+        if (lent !== null) placement.restore(lent.spot);
+        lent = null;
     }
 
     // Play the close animation, then signal closed (only once)...

@@ -24,9 +24,21 @@
     # Per monitor (name, or "all" for the rest); a monitor's block fills
     # what it leaves out from "all".
     "anchor": {
-      "all": {
-        "edge": "bottom",
+      "DP-1": {
+        "edge": "left",
         "alignment": "center",
+        "margin": 20,
+        "drop": "reanchor"
+      },
+      "DVI-D-1": {
+        "edge": "right",
+        "alignment": "center",
+        "margin": 20,
+        "drop": "reanchor"
+      },
+      "HDMI-A-1": {
+        "edge": "top",
+        "alignment": "start",
         "margin": 20,
         "drop": "reanchor"
       }
@@ -45,15 +57,15 @@
 
     # Shell command per click on Nino's body ("" = nothing)
     "clicks": {
-      "left": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell cycleStates",
+      "left": "",
       "middle": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell cycleTargets",
       "right": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell setState regular",
-      "doubleLeft": "",
-      "doubleMiddle": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell toggleInteract",
-      "doubleRight": ""
+      "doubleLeft": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell cycleStates",
+      "doubleMiddle": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell setTarget free",
+      "doubleRight": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell toggleInteract"
     },
 
-    "gridAlignment": { "horizontal": "center", "vertical": "start" },  # start | center | end
+    "gridAlignment": { "horizontal": "center", "vertical": "end" },  # start | center | end
     "rowAlignment": "center",     # start | center | end
     "frame": { "symbol": "󰛐" }
   },
@@ -70,7 +82,13 @@
   # Nino's state, switched over IPC: setState. Independent of
   # where Nino is or how it follows.
   "state": "mini",
-  "deckView": { "state": "deckSpread" },
+  "deckView": {
+    "state": "deckSpread",
+    "clicks": {
+        "left": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell toggleDeckView",
+        "middle": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell toggleFold"
+      },
+    },
   "stateCycle": ["mini", "flocks"],      # IPC cycleStates order
   "states": {
     "mini": {
@@ -85,7 +103,7 @@
         "inset": 2,
         "bottomInset": 3,
         "width": 0.5,
-        "symbolSize": 12
+        "symbolSize": 14
       },
       "overflow": "deck",          # none | scroll | deck
       "modules": [
@@ -102,9 +120,9 @@
       "modulesPadding": 4,
       "frame": {
         "inset": 3,
-        "bottomInset": 4,
+        "bottomInset": 6,
         "width": 1,
-        "symbolSize": 20
+        "symbolSize": 28
       },
       "clicks": {
         "right": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell cycleStates",
@@ -125,34 +143,35 @@
         ]
     },
     "deckSpread": {
-      "width": 44,
-      "height": 76,
+      "width": 37,
+      "height": 65,
       "radius": 4,
-      "cellWidth": 12,
-      "cellHeight": 14,
+      "cellWidth": 10,
+      "cellHeight": 11,
       "cellGap": 0,
       "modulesPadding": 0,
       "frame": {
         "inset": 2,
         "bottomInset": 3,
         "width": 0.5,
-        "symbolSize": 16
+        "symbolSize": 14
       },
       "overflow": "deck",          # none | scroll | deck
       # One cell here: the clock at 1×1 (the shared list's is 2×1).
       "modules": [
-        { "module": "timekeeping", "view": "digitalClock", "size": [3, 2], "format": "HH:mm" },
-        { "module": "timekeeping", "view": "digitalClock", "size": [3, 2], "format": "dd dddd" },
+        { "module": "timekeeping", "view": "digitalClock", "size": [3, 4], "format": "HH\nmm" },
         { "module": "notifications", "view": "icon", "size": [3, 4] },
-        { "module": "audio", "view": "icon", "size": [3, 3], "fullRow": true},
-        { "module": "audio", "view": "slider", "size": [3, 1]},
+        { "module": "audio", "view": "icon", "size": [3, 2], "fullRow": true},
+        { "module": "audio", "view": "slider", "size": [3, 2]},
         { "module": "launcher", "view": "icon", "size": [3, 4] },
         { "module": "wallpaper", "view": "glyph", "size": [3, 4] },
         { "module": "notes", "view": "icon", "size": [3, 4]},
         { "module": "clipboard", "view": "icon", "size": [3, 4]},
         { "module": "network", "view": "icon", "size": [3, 4]},
+        { "module": "idle", "view": "icon", "size": [3, 4] },
+        { "module": "mango", "view": "layout", "size": [3, 4], "cycle": ["dwindle", "tile", "grid"] },
         { "module": "mango", "view": "windowIcon", "size": [3, 4] },
-        
+        { "module": "tray", "view": "icon", "size": [3, 4] },
       ]
     },
     "flocks": {
@@ -167,7 +186,7 @@
         "inset": 2,
         "bottomInset": 3,
         "width": 0.5,
-        "symbolSize": 16
+        "symbolSize": 14
       },
       "cursorDistance": {
         "targetDistance": 120,
@@ -178,28 +197,30 @@
       # The leader's own clicks (the pages use the shared "clicks" in stateDefaults).
       "flock": {
         "clicks": {
-          "left": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell cycleStates",
+          "left": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell toggleFold",
           "middle": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell cycleTargets",
           "right": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell setState regular",
-          "doubleLeft": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell toggleFold",
-          "doubleMiddle": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell toggleInteract",
-          "doubleRight": ""
+          "doubleLeft": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell cycleStates",
+          "doubleMiddle": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell setTarget free",
+          "doubleRight": "qs -p /home/fwz/dotfiles/apps/nino ipc call shell toggleInteract"
         }
       },
       # One cell here: the clock at 1×1 (the shared list's is 2×1).
       "modules": [
         { "module": "timekeeping", "view": "digitalClock", "size": [3, 4], "format": "HH\nmm" },
         { "module": "notifications", "view": "icon", "size": [3, 4] },
-        { "module": "audio", "view": "icon", "size": [3, 3], "fullRow": true},
-        { "module": "audio", "view": "slider", "size": [3, 1]},
+        { "module": "audio", "view": "icon", "size": [3, 2], "fullRow": true},
+        { "module": "audio", "view": "slider", "size": [3, 2]},
         { "module": "launcher", "view": "icon", "size": [3, 4] },
         { "module": "wallpaper", "view": "glyph", "size": [3, 4] },
         { "module": "notes", "view": "icon", "size": [3, 4]},
         { "module": "clipboard", "view": "icon", "size": [3, 4]},
         { "module": "network", "view": "icon", "size": [3, 4]},
         { "module": "idle", "view": "icon", "size": [3, 4] },
-        { "module": "mango", "view": "windowIcon", "size": [3, 4] },
         { "module": "mango", "view": "layout", "size": [3, 4], "cycle": ["dwindle", "tile", "grid"] },
+        { "module": "mango", "view": "windowIcon", "size": [3, 4] },
+        { "module": "tray", "view": "icon", "size": [3, 4] },
+        
         
       ]
     },
@@ -207,6 +228,8 @@
 
   # Context cards: a module's control panel, right-click one of its views.
   "contextCards": {
+    "width": 220,                  # every card's size unless its module gives one
+    "height": 378,
     "radius": 8,
     "frame": {
       "inset": 3,
