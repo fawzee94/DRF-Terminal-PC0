@@ -24,6 +24,9 @@
   # Wait 2s between retries and allow 30 tries in 2 minutes, so it keeps
   # trying until the display is up instead of giving up in under a second.
   systemd.user.services.espanso = {
+    # Shell matches need sh and system programs (mango…); the default
+    # service PATH only has coreutils/grep/sed/findutils/systemd.
+    path = [ "/run/current-system/sw" ];
     serviceConfig.RestartSec = 2;
     unitConfig = {
       StartLimitIntervalSec = 120;
