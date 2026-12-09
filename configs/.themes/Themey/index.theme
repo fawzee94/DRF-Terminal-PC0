@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Themey
+Comment=Nino look for GTK
+
+[X-GNOME-Metatheme]
+GtkTheme=Themey

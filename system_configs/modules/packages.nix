@@ -55,6 +55,8 @@
     pasystray
     # Settings/Themes
     nwg-look
+    # GTK theme Themey (~/Claude/Themey) is built on top of this one
+    adw-gtk3
     font-manager
     dconf-editor
     # Color picker

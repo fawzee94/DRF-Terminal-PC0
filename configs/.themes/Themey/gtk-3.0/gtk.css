@@ -1,0 +1,52 @@
+/* Themey: adw-gtk3 dark, recoloured with Nino's palette.
+   adw-gtk3 draws every widget from these named colours, so changing a
+   name here changes it everywhere. Palette: Nino config.json + Mango
+   theme.conf. */
+@import url("file:///run/current-system/sw/share/themes/adw-gtk3-dark/gtk-3.0/gtk.css");
+
+/* Accent: Nino green; text drawn on top of it is Nino's background. */
+@define-color accent_bg_color #87af5f;
+@define-color accent_fg_color #282828;
+@define-color accent_color #87af5f;
+
+/* Status colours (Mango: overlay = warning, urgent = error). */
+@define-color success_bg_color #87af5f;
+@define-color success_fg_color #282828;
+@define-color success_color #87af5f;
+@define-color warning_bg_color #e8b368;
+@define-color warning_fg_color #282828;
+@define-color warning_color #e8b368;
+@define-color error_bg_color #eb441e;
+@define-color error_fg_color #eeeeee;
+@define-color error_color #eb441e;
+@define-color destructive_bg_color #eb441e;
+@define-color destructive_fg_color #eeeeee;
+@define-color destructive_color #eb441e;
+
+/* Every surface is Nino's background with Nino's text. */
+@define-color window_bg_color #282828;
+@define-color window_fg_color #eeeeee;
+@define-color view_bg_color #282828;
+@define-color view_fg_color #eeeeee;
+@define-color headerbar_bg_color #282828;
+@define-color headerbar_fg_color #eeeeee;
+@define-color headerbar_backdrop_color #282828;
+@define-color sidebar_bg_color #282828;
+@define-color sidebar_fg_color #eeeeee;
+@define-color sidebar_backdrop_color #282828;
+@define-color card_bg_color #282828;
+@define-color card_fg_color #eeeeee;
+@define-color dialog_bg_color #282828;
+@define-color dialog_fg_color #eeeeee;
+@define-color popover_bg_color #282828;
+@define-color popover_fg_color #eeeeee;
+@define-color panel_bg_color #282828;
+@define-color panel_fg_color #eeeeee;
+@define-color thumbnail_bg_color #282828;
+@define-color thumbnail_fg_color #eeeeee;
+
+/* Everything uses DepartureMono, like the rest of the desktop. */
+* {
+  font-family: "DepartureMono Nerd Font Propo";
+  font-size: 11pt;
+}

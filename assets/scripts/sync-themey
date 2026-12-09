@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Copy Themey's committed GTK theme into the dotfiles (configs/.themes),
+# where stow links it into ~/.themes for GTK to find by name.
+# Usage: sync-themey   — then (first time only) stow -d ~/dotfiles -t ~ configs
+set -euo pipefail
+
+src="$HOME/Claude/Themey"
+dest="$HOME/dotfiles/configs/.themes"
+
+# A fresh copy of the last commit's theme folder...
+rm -rf "$dest/Themey"
+mkdir -p "$dest"
+git -C "$src" archive HEAD:gtk | tar -x -C "$dest"
+echo "sync-themey: $(git -C "$src" log --oneline -1) → $dest/Themey"
