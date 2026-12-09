@@ -50,3 +50,34 @@
   font-family: "DepartureMono Nerd Font Propo";
   font-size: 11pt;
 }
+
+/* Like Nino: a selected row or option is accent-coloured text, no box. */
+treeview.view:selected, treeview.view:selected:focus,
+treeview.view:selected:backdrop, row:selected, row:selected:backdrop,
+menu menuitem:hover, .menu menuitem:hover {
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+  color: @accent_color;
+}
+
+/* Unfocused windows keep their colours: Mango fades them, GTK must not. */
+*:backdrop {
+  color: @window_fg_color;
+}
+treeview.view:selected:backdrop, row:selected:backdrop {
+  color: @accent_color;
+}
+
+/* Shape: inner elements rounded at 8, like Nino cards. */
+entry, button, combobox button, spinbutton, textview, scrolledwindow,
+treeview.view, menu, .menu, .context-menu, window.popup, menuitem {
+  border-radius: 8px;
+}
+
+/* See-through like Nino (#b3282828 = 70% opaque). Only the window: the
+   named colours stay solid, since adw-gtk3 warns many transparent colours
+   are slow and glitchy in GTK3. */
+window.background {
+  background-color: rgba(40, 40, 40, 0.7);
+}
