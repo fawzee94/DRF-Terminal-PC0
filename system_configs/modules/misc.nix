@@ -27,6 +27,11 @@
   # ---- Printing -----------------------------------------------------------
   services.printing.enable = true;
 
+  # ---- Emergency keys ---------------------------------------------------------
+  # Alt+SysRq + R E I S U B = safe reboot when frozen.
+  # 244 = only the keys REISUB uses (4+64+16+32+128), not debug ones like memory dumps.
+  boot.kernel.sysctl."kernel.sysrq" = 244;
+
   # ---- Nix housekeeping -----------------------------------------------------
   nix.gc = {
     automatic = true;
