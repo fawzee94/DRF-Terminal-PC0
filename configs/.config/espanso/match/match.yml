@@ -14,15 +14,15 @@ global_vars:
   - name: clipb
     type: "clipboard"
     
-  - name: output
+  - name: termtest
     type: shell
     params:
-      cmd: "ls /home/fwz/home/Documents"
+      cmd: "vivaldi"
       
 matches:
 
   # Email shortcut
-  - trigger: ":mail"
+  - trigger: ":@"
     replace: "faotz94@gmail.com"
 
   # Date/Time
@@ -43,11 +43,11 @@ matches:
     replace: "~/dotfiles/configs/.config/quickshell/Ninab"
     
   - trigger: ":claude"
-    replace: "~/Claude"
+    replace: "cd ~/Claude && claude"
   # Commands
   
   - trigger: ":test"
-    replace: "{{output}}"
+    replace: "{{termtest}}"
   
   - trigger: ":figlet"
     replace: "figlet -f /home/fwz/dotfiles/assets/fonts/figlet/DRF.flf"
@@ -56,8 +56,15 @@ matches:
     replace: "nix-shell -p"
     
   - trigger: ":nixrebuild"
-    replace: "sudo nixos-rebuild boot --impure"
-    
+    replace: "{{output}}"
+    vars:
+      - name: output
+        type: choice
+        params:
+          values:
+            - "sudo nixos-rebuild boot --impure"
+            - "sudo nixos-rebuild switch --impure"
+  
   - trigger: ":nixstow"
     replace: "stow -d ~/dotfiles -t /etc/nixos system_configs"
     
@@ -65,5 +72,33 @@ matches:
     replace: "stow -d ~/dotfiles -t ~ configs"
 
   # Temp
-  - trigger: ":Nino"
-    replace: "quickshell --config ~/Claude/Nino"
+  - trigger: ":d6"
+    replace: "{{output}}"
+    vars:
+      - name: output
+        type: random
+        params:
+          choices:
+            - "1"
+            - "2"
+            - "3"
+            - "4"
+            - "5"
+            - "6"
+
+  # THROWAWAY (Themey test): a form with every field kind, to style the popup.
+  - trigger: ":themeyform"
+    form: |
+      Name: [[name]]
+      Fruit: [[fruit]]
+      Size: [[size]]
+      Notes: [[notes]]
+    form_fields:
+      fruit:
+        type: choice
+        values: ["Apple", "Pear", "Plum"]
+      size:
+        type: list
+        values: ["Small", "Medium", "Large"]
+      notes:
+        multiline: true

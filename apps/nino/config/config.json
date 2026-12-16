@@ -25,8 +25,8 @@
     # what it leaves out from "all".
     "anchor": {
       "DP-1": {
-        "edge": "left",
-        "alignment": "center",
+        "edge": "bottom",
+        "alignment": "start",
         "margin": 20,
         "drop": "reanchor"
       },

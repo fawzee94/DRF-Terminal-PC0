@@ -7,9 +7,6 @@
 {
   networking.hostName = "DRF-terminal-PC0";
 
-  # Desktop-only kernel workaround for a flaky USB-C controller.
-  # Merges into modules/bootloader.nix's kernelParams list.
-  boot.kernelParams = [ "ucsi_ccg.ignore=1" ];
 
   # Minecraft server port - only opened on the desktop.
   networking.firewall.allowedTCPPorts = [ 25565 ];
